@@ -133,6 +133,27 @@ CLI를 업그레이드해도 기존 작업은 사용자 crontab에 남아요. �
 
 `--reboot` 작업은 **사용자 관리자가 다음에 시작될 때** 처음 실행돼요. 서버에서 로그인 전부터 작업을 실행하고 로그아웃 뒤에도 예약 작업이 계속 돌아가야 한다면 해당 계정에서 `loginctl enable-linger "$USER"`로 linger를 켜 주세요.
 
+### Linux · 기존 시스템 서비스
+
+시스템 관리자에 설치된 서비스는 `cronly service`로 예약해요. Cronly는 기존 서비스를 가리키는 시스템 타이머만 만들어요. 서비스 계정, 자격증명 파일, 권한과 로그는 기존 서비스 설정을 따릅니다.
+
+```sh
+sudo cronly service add backup.service --on-calendar '*-*-* 02:00:00'
+cronly service list
+sudo cronly service run backup.service
+sudo cronly service logs backup.service --tail 20
+sudo cronly service remove backup.service
+```
+
+기존 예약을 여러 개 옮길 때는 함께 미리 확인한 뒤 전환하세요.
+
+```sh
+cronly service migrate report.timer archive.timer --dry-run
+sudo cronly service migrate report.timer archive.timer
+```
+
+`/etc/systemd/system`에 설치되고 활성화된 달력 타이머를 옮길 수 있어요. 타이머에 별도 덮어쓰기 설정이 없어야 하고 서비스당 타이머 하나를 사용해요. 일정, 시간대, 실행 허용 오차와 놓친 예약 처리 설정을 유지합니다. Cronly는 기존 파일을 `/var/lib/cronly`에 백업하고 기존 타이머를 끈 다음 새 타이머를 켜요. 적용에 실패하면 기존 타이머 복구를 시도해요. 실행 중인 서비스는 계속 동작하고, systemd는 한 서비스의 중복 시작을 합쳐 처리합니다. Cronly 타이머를 삭제해도 서비스는 남아요.
+
 ### macOS · launchd
 
 작업마다 `~/Library/LaunchAgents/com.fureweb.cronly.<id>.plist`를 만들고 사용자의 GUI 로그인 세션에서 실행해요. `--reboot` 작업은 등록, 재등록, 로그인 시 실행돼요. 잠든 동안 놓친 달력 일정은 깨어날 때 한 번으로 합쳐 실행될 수 있어요. 달력 조합이 4,096개를 넘거나 `0 0 */2 * 1`처럼 날짜와 요일 조건을 launchd에서 정확히 표현할 수 없으면 등록 단계에서 알려 줘요.

@@ -133,6 +133,27 @@ If one of the two unit files is missing or edited, repeat the original `add` com
 
 A `--reboot` job first runs the **next time the user manager starts**. On a server where jobs must run from boot and continue after logout, enable lingering for the account with `loginctl enable-linger "$USER"`.
 
+### Linux · existing system services
+
+Use `cronly service` for a service already installed in the system manager. Cronly creates a system timer targeting the existing unit. The service keeps its user, permissions, environment files and journal.
+
+```sh
+sudo cronly service add backup.service --on-calendar '*-*-* 02:00:00'
+cronly service list
+sudo cronly service run backup.service
+sudo cronly service logs backup.service --tail 20
+sudo cronly service remove backup.service
+```
+
+To replace existing calendar timers, preview all of them together before applying the migration:
+
+```sh
+cronly service migrate report.timer archive.timer --dry-run
+sudo cronly service migrate report.timer archive.timer
+```
+
+Migration supports active and enabled calendar timers in `/etc/systemd/system` with no drop-ins and one target service per timer. It retains the calendar expressions, timezone, accuracy and persistence. Cronly backs up the old definitions under `/var/lib/cronly`, disables them before enabling the successors, and removes their files from the system unit directory. If activation fails, Cronly attempts to restore the original timers. It leaves an in-flight service running. Systemd coalesces starts of the same active service, so a timer and a manual start do not run two instances of one unit. Removing a Cronly timer leaves the service installed.
+
 ### macOS · launchd
 
 Each job has a `~/Library/LaunchAgents/com.fureweb.cronly.<id>.plist` file and runs in the user’s GUI login session. A `--reboot` job runs on registration, re-registration and login. launchd can combine calendar events missed during sleep into one run on wake. Cronly rejects schedules that exceed 4,096 launchd calendar combinations or require a day/weekday condition that launchd cannot represent, such as `0 0 */2 * 1`.

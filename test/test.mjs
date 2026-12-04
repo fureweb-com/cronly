@@ -2,6 +2,7 @@ import { testNativeFormats } from './native-formats.mjs'
 import { checkNamedJobs } from './named-jobs.mjs'
 import { runWindowsTests } from './windows.mjs'
 import { runSystemdTests } from './systemd.mjs'
+import { runSystemServiceTests } from './system-service.mjs'
 import { runLaunchdTests } from './launchd.mjs'
 import assert from 'assert/strict'
 import { Writable } from 'stream'
@@ -3315,6 +3316,7 @@ await testAsync('cron: independent named and path-based schedules', () => withMo
 testNativeFormats(test)
 await runWindowsTests({ test, testAsync, captureLogs, withPatchedVersion })
 await runSystemdTests({ test, testAsync, captureLogs, withPatchedVersion })
+await runSystemServiceTests({ test, testAsync })
 await runLaunchdTests({ test, testAsync, captureLogs, withPatchedVersion })
 
 // ── 결과 ────────────────────────────────────────────────────────────────────

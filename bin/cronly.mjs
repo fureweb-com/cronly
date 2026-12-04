@@ -5,6 +5,7 @@ import { BOOLEAN_FLAGS, parseArgv } from '../lib/cli.mjs'
 import { normalizeLocale, detectLocale, setLocale, t, getUsage } from '../lib/i18n.mjs'
 import { resolveSchedule } from '../lib/schedule.mjs'
 import { add, list, remove, print, doctor, run, logs } from '../lib/commands.mjs'
+import { serviceUsage, systemServiceCommand } from '../lib/system-service.mjs'
 
 const { command, args, flags } = parseArgv(process.argv)
 
@@ -41,7 +42,7 @@ setLocale(detectLocale(flags))
 // ── --help ─────────────────────────────────────────────────────────────────
 
 if (flags.help) {
-  console.log(getUsage())
+  console.log(command === 'service' ? serviceUsage : getUsage())
   process.exit(0)
 }
 
@@ -116,6 +117,9 @@ function rejectExtraArgs(cmd, args) {
 
 try {
   switch (command) {
+    case 'service':
+      await systemServiceCommand(args, flags)
+      break
     case 'add': {
       rejectUnknownFlags('add', flags)
       rejectBadValues(flags)
