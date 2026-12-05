@@ -68,9 +68,30 @@ cronly remove --name weekend-report
 
 ## 在脚本和智能体中使用
 
-- 调用 `add`、`run`、`logs` 和 `remove` 时，请使用同一操作系统账户、调度器和任务名称。默认调度器由操作系统决定。手动选择时，每次调用都要将 `CRONLY_BACKEND` 设为 `systemd`、`launchd`、`windows` 或 `cron`。`cronly --lang en doctor` 用英语输出诊断结果，检查全部通过时返回 0，发现问题时返回 1。
-- 在 systemd、launchd 和 Windows 上，`run` 返回 0 表示调度器已接受执行请求。使用可选的 cron 后端时，CLI 按注册时的工作目录、运行时、PATH 和输出设置在本地执行脚本，其他环境变量继承自当前 shell，退出码取自脚本。 Cronly 也会将这项环境提示写入标准错误。
-- `logs` 输出完整日志，包含历次运行的标准输出和标准错误。可用 `--tail 20` 仅读取最后 20 行。日志文件尚未创建时，会向标准错误输出提示并返回 0。要确认某次运行已完成，可设置超时并轮询新的时间戳或完成标记。在 `remove` 前可用命令查看日志，删除任务后已有日志文件仍保存在 `add` 显示的路径。
+这些命令适用于本分支的检出版本或从中安装的 CLI。请使用注册任务时的操作系统账户和后端。
+
+```sh
+cronly list --json
+cronly run --name weekday-report --wait
+cronly status --name weekday-report
+
+sudo cronly service run backup --wait
+cronly service status backup
+```
+
+`list --json` 返回注册 ID、名称、路径、计划和运行时。`run --wait` 只向标准输出写入一个 JSON 对象，脚本输出写入注册的日志。对于未配置日志的旧版 cron 任务，JSON 模式会丢弃脚本输出。`status` 查询调度器保留的最近一次执行，包括定时触发的执行。可比较 `runId` 判断是否为同一次执行。查询成功时，即使任务失败，`status` 的退出码也是 0。
+
+```json
+{"schemaVersion":1,"backend":"systemd-system","target":"backup.service","state":"failed","runId":"407e4a52bb2f4ddb813fcdb2b8944a91","exitCode":7,"signal":null}
+```
+
+原生调度器接受请求后，`run --json` 返回 `requested`。`--wait` 确认执行结束后返回 `succeeded` 或 `failed`。`exitCode` 是主进程或任务操作的实际退出码，`signal` 是终止信号编号。未知值为 `null`。等待成功时 CLI 返回 0。等待失败时，若进程退出码在 1 到 255 之间，返回该值，否则返回 1。服务配置的成功退出码也会生效。
+
+默认等待 60 秒，`--timeout` 接受 1 到 86400 秒。`timeout` 的退出码为 124，任务仍可能稍后完成。`unknown` 表示调度器未保留结果，或无法确定结果属于本次请求，等待时返回 1。这两种情况下，重新执行有副作用的任务前请先查询 `status`。JSON 模式的命令错误写入标准错误，格式为 `{"error":{"code":"…","message":"…"}}`。
+
+Linux 使用 `busctl` 跟踪 `Type=oneshot` 服务。Windows 需要在任务计划程序中启用**所有任务历史记录**。历史记录被禁用时，`--wait` 会在启动前返回 `HISTORY_DISABLED`。可选的 Unix cron 后端手动运行脚本时使用已注册的工作目录、运行时和 PATH，继承调用方的其他环境变量，并返回脚本的退出结果。cron 无法提供计划执行历史，其 `status` 返回 `unknown`。
+
+使用 `logs --tail 20` 查看最近的输出，通过 `CRONLY_BACKEND` 选择后端。`cronly --lang en doctor` 会输出英文诊断。
 
 <a id="migration"></a>
 

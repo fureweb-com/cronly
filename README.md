@@ -68,9 +68,30 @@ cronly remove --name weekend-report
 
 ## Using Cronly from scripts and agents
 
-- Use the same OS account, scheduler, and job name for `add`, `run`, `logs`, and `remove`. Cronly selects the platform default. To select a backend explicitly, set `CRONLY_BACKEND` to `systemd`, `launchd`, `windows`, or `cron` on each invocation. `cronly --lang en doctor` prints English diagnostics and exits with 0 when all checks pass or 1 when a check fails.
-- On systemd, launchd, and Windows, exit code 0 from `run` means the scheduler accepted the request. With the optional cron backend, `run` executes the script locally with its registered working directory, runtime, PATH, and redirection, inherits the shell's other environment variables, and returns the script's exit code. Cronly prints this environment notice to stderr.
-- `logs` prints the entire log, including stdout and stderr from prior runs. Use `--tail 20` to read only the last 20 lines. If the log file doesn't exist yet, it prints a notice to stderr and exits with 0. To verify a particular run, poll for a new timestamp or marker with a timeout. Read the log before `remove`. The existing file remains at the path printed by `add`.
+Run these commands from this checkout or an installation built from it. Use the same OS account and backend that registered the job.
+
+```sh
+cronly list --json
+cronly run --name weekday-report --wait
+cronly status --name weekday-report
+
+sudo cronly service run backup --wait
+cronly service status backup
+```
+
+Use `list --json` to discover registration IDs, names, paths, schedules and runtimes. `run --wait` writes one JSON object to stdout. Script output goes to its registered log. JSON mode suppresses script output for legacy cron entries without a log. `status` reads the latest execution known to the scheduler, including a timer-triggered run. Compare `runId` to identify the same execution. A successful `status` query exits with 0 even when the job failed.
+
+```json
+{"schemaVersion":1,"backend":"systemd-system","target":"backup.service","state":"failed","runId":"407e4a52bb2f4ddb813fcdb2b8944a91","exitCode":7,"signal":null}
+```
+
+On native backends, `run --json` returns `requested` when the scheduler accepts the request. `--wait` returns `succeeded` or `failed` for a confirmed execution. `exitCode` holds the actual main process or action exit code when available. `signal` holds a numeric termination signal. Missing values are `null`. A successful wait exits with 0. A failed wait returns the process code from 1 to 255, or 1 for other failures. The scheduler can treat an exit code as successful through its service configuration.
+
+The default wait is 60 seconds. `--timeout` accepts 1–86400 seconds. `timeout` exits with 124 and the job can finish later. `unknown` means the scheduler has no retained result or Cronly could not attribute it to this run. A wait with that outcome exits with 1. After either outcome, check `status` before retrying a job with side effects. Command errors in JSON mode go to stderr as `{"error":{"code":"…","message":"…"}}`. Branch on `code` across locales.
+
+Linux uses `busctl` for observed starts of `Type=oneshot` services. On Windows, enable **All Tasks History** in Task Scheduler for `--wait`. If history is disabled the command returns `HISTORY_DISABLED` before starting the task. The optional Unix cron backend runs manual requests in the registered working directory with the registered runtime and PATH, inheriting other variables from the calling shell. Its JSON run returns the script result. Cron exposes no scheduled execution history, so its `status` returns `unknown`.
+
+Use `logs --tail 20` to inspect recent output. Set `CRONLY_BACKEND` to choose a backend explicitly. `cronly --lang en doctor` prints English diagnostics.
 
 <a id="migration"></a>
 

@@ -68,9 +68,30 @@ cronly remove --name weekend-report
 
 ## 스크립트와 에이전트에서 사용하기
 
-- `add`, `run`, `logs`, `remove`에는 같은 OS 계정, 스케줄러, 작업 이름을 사용하세요. 기본 스케줄러는 OS에 따라 정해져요. 직접 선택할 때는 매번 `CRONLY_BACKEND`에 `systemd`, `launchd`, `windows`, `cron` 중 하나를 지정하세요. `cronly --lang en doctor`는 영어로 점검 결과를 출력하고, 모두 통과하면 종료 코드 0, 문제가 있으면 1을 반환해요.
-- systemd, launchd, Windows에서 `run`의 종료 코드 0은 스케줄러가 실행 요청을 접수했다는 뜻이에요. 선택형 cron 백엔드에서는 등록된 작업 디렉터리·런타임·PATH·출력 설정으로 직접 실행하고, 다른 환경 변수는 호출한 셸에서 상속하며, 스크립트의 종료 코드를 반환해요. 이 환경 차이는 표준 오류로도 안내해요.
-- `logs`는 이전 실행을 포함해 스크립트의 표준 출력과 오류가 담긴 로그 전체를 출력해요. `--tail 20`으로 마지막 20줄만 읽을 수 있어요. 로그 파일이 아직 없으면 표준 오류에 안내를 쓰고 종료 코드 0을 반환해요. 특정 실행의 완료를 확인하려면 제한 시간을 두고 새 시각이나 완료 문구가 기록됐는지 조회하세요. `remove` 전에 로그를 조회할 수 있고, 삭제 후에도 기존 로그 파일은 `add` 때 표시한 경로에 남아요.
+이 브랜치에서 빌드한 CLI나 체크아웃에서 사용할 수 있어요. 작업을 등록한 OS 계정과 백엔드로 실행하세요.
+
+```sh
+cronly list --json
+cronly run --name weekday-report --wait
+cronly status --name weekday-report
+
+sudo cronly service run backup --wait
+cronly service status backup
+```
+
+`list --json`에서 등록 ID, 이름, 경로, 일정, 런타임을 읽을 수 있어요. `run --wait`는 stdout에 JSON 하나를 출력해요. 스크립트 출력은 등록한 로그에 기록돼요. 로그 경로가 없는 이전 cron 작업은 JSON 모드에서 스크립트 출력을 생략해요. `status`는 타이머로 실행된 작업을 포함해 스케줄러가 기억하는 최근 실행을 보여줘요. 같은 실행인지 확인하려면 `runId`를 비교하세요. 조회에 성공하면 작업이 실패했어도 `status`의 종료 코드는 0이에요.
+
+```json
+{"schemaVersion":1,"backend":"systemd-system","target":"backup.service","state":"failed","runId":"407e4a52bb2f4ddb813fcdb2b8944a91","exitCode":7,"signal":null}
+```
+
+기본 네이티브 스케줄러에서 `run --json`은 접수되면 `requested`를 반환해요. `--wait`는 종료가 확인된 작업을 `succeeded` 또는 `failed`로 표시해요. `exitCode`는 주 프로세스나 작업 동작의 실제 종료 코드, `signal`은 종료 신호 번호예요. 확인할 수 없는 값은 `null`이에요. 성공한 대기는 0, 실패한 대기는 프로세스 종료 코드가 1–255이면 그 값, 그 밖에는 1을 반환해요. 서비스의 성공 종료 코드 설정도 반영해요.
+
+기본 대기 시간은 60초예요. `--timeout`은 1–86400초를 받아요. `timeout`이면 CLI는 124로 종료하고 작업은 계속 실행될 수 있어요. `unknown`은 스케줄러에 결과가 남아 있지 않거나 이번 요청의 실행을 특정할 수 없다는 뜻이에요. 대기 중 이 결과를 만나면 1로 종료해요. 데이터를 변경하는 작업은 두 경우 모두 재시도 전에 `status`를 확인하세요. JSON 모드의 명령 오류는 stderr에 `{"error":{"code":"…","message":"…"}}`로 출력해요. 언어와 관계없이 `code`로 분기할 수 있어요.
+
+Linux에서는 `busctl`로 `Type=oneshot` 서비스의 실행을 추적해요. Windows에서 `--wait`를 쓰려면 작업 스케줄러의 **모든 작업 기록 사용**을 켜세요. 꺼져 있으면 시작 전에 `HISTORY_DISABLED`를 반환해요. 선택형 Unix cron 백엔드는 수동 실행 시 등록된 작업 디렉터리·런타임·PATH를 사용하고 나머지 환경 변수는 호출한 셸에서 상속해요. JSON 실행 결과에는 스크립트의 종료 코드가 들어가요. cron은 예약 실행 이력을 제공하지 않아 `status`는 `unknown`을 반환해요.
+
+최근 출력은 `logs --tail 20`으로 읽을 수 있어요. 백엔드는 `CRONLY_BACKEND`로 지정할 수 있고, `cronly --lang en doctor`는 영어로 환경을 점검해요.
 
 <a id="migration"></a>
 

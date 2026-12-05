@@ -116,6 +116,8 @@ try {
     assert.ok(event.ancestors.some(ancestor => ancestor.command === '/sbin/launchd'))
   }
   const startup = jobs.find(job => job.kind === 'startup')
+  const scheduled = JSON.parse(await cli('status', startup.file))
+  assert.equal(scheduled.state, 'succeeded')
   const before = await cli('logs', '--id', startup.id)
   await cli('run', startup.file)
   const deadline = Date.now() + 20000
@@ -129,6 +131,12 @@ try {
   assert.equal(updated.code, 0, updated.stderr)
   assert.deepEqual(JSON.parse(updated.stdout).StartCalendarInterval, [{ Minute: 0 }])
   assert.match(await cli('doctor'), /All checks passed/)
+  writeFileSync(startup.file, '#!/usr/bin/env node\nprocess.exitCode = 7\n')
+  const failed = await run(process.execPath, [CLI, 'run', startup.file, '--wait', '--json'])
+  assert.equal(failed.code, 7, failed.stderr)
+  const receipt = JSON.parse(failed.stdout)
+  assert.notEqual(receipt.runId, scheduled.runId)
+  assert.deepEqual(JSON.parse(await cli('status', startup.file)), receipt)
   passed = true
   say('passed', { counts: Object.fromEntries(jobs.map(job => [job.kind, events.filter(e => e.kind === job.kind).length])), launchdParentVerified: true, relativeConfig: true, stdoutStderr: true })
 } finally {

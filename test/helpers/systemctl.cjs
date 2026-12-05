@@ -20,6 +20,10 @@ if (fs.existsSync(failures)) {
 }
 switch (command) {
   case 'show':
+    if (args.some(arg => arg.includes('InvocationID')) && fs.existsSync(file + '.reject-observation')) {
+      console.error('inspection refused')
+      process.exit(1)
+    }
     if (unit) {
       const loaded = fs.existsSync(fragment)
       const overrides = fs.existsSync(file + '.properties') ? fs.readFileSync(file + '.properties', 'utf8') : ''

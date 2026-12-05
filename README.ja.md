@@ -68,9 +68,30 @@ cronly remove --name weekend-report
 
 ## スクリプトやエージェントから使う
 
-- `add`、`run`、`logs`、`remove` には、同じ OS ユーザー、スケジューラー、ジョブ名を使います。既定のスケジューラーは OS ごとに決まっています。明示的に選ぶには、各呼び出しで `CRONLY_BACKEND` に `systemd`、`launchd`、`windows`、`cron` のいずれかを指定してください。`cronly --lang en doctor` は英語で診断結果を表示し、すべて正常なら 0、問題があれば 1 を返します。
-- systemd、launchd、Windows で `run` が返す 0 は、スケジューラーが実行要求を受理したことを示します。任意の cron バックエンドでは、登録時の作業ディレクトリ、ランタイム、PATH、出力先を使って直接実行し、ほかの環境変数はシェルから引き継ぎます。終了コードはスクリプトのものです。 この環境の違いは標準エラー出力でも通知します。
-- `logs` は過去の実行分も含め、標準出力と標準エラーのログ全体を表示します。 `--tail 20` で末尾の 20 行だけを読めます。ログファイルがまだなければ標準エラーに案内を出し、0 で終了します。特定の実行を確認するには、待ち時間に上限を設け、新しい時刻や完了メッセージが記録されたかを繰り返し確認します。`remove` の前にログを確認してください。削除後も既存のログファイルは `add` が表示したパスに残ります。
+このブランチのチェックアウトまたはそこからインストールした CLI で使えます。登録時と同じ OS アカウントとバックエンドを使ってください。
+
+```sh
+cronly list --json
+cronly run --name weekday-report --wait
+cronly status --name weekday-report
+
+sudo cronly service run backup --wait
+cronly service status backup
+```
+
+`list --json` で登録 ID、名前、パス、予定、ランタイムを取得できます。`run --wait` は標準出力に JSON を 1 件返し、スクリプトの出力は登録済みのログに記録します。ログが未設定の旧 cron ジョブでは、JSON モード時にスクリプトの出力を破棄します。`status` はタイマーによる起動も含め、直近の実行を返します。同じ実行かどうかは `runId` で確認できます。照会に成功した場合、ジョブが失敗していても `status` の終了コードは 0 です。
+
+```json
+{"schemaVersion":1,"backend":"systemd-system","target":"backup.service","state":"failed","runId":"407e4a52bb2f4ddb813fcdb2b8944a91","exitCode":7,"signal":null}
+```
+
+ネイティブの `run --json` は要求を受理すると `requested` を返します。`--wait` で完了を確認した結果は `succeeded` または `failed` です。`exitCode` はメインプロセスまたはアクションの終了コード、`signal` は終了シグナル番号です。不明な値は `null` です。待機の成功は 0、失敗はプロセスの終了コードが 1～255 の場合はその値、それ以外は 1 です。サービス側の成功コード設定を反映します。
+
+既定の待機時間は 60 秒です。`--timeout` は 1～86400 秒です。`timeout` は 124 で終了し、ジョブは後で完了することがあります。`unknown` は結果が保持されていない場合や要求との対応を確認できない場合の値で、待機時は 1 で終了します。副作用のある処理は再実行の前に `status` を確認してください。JSON モードのコマンドエラーは標準エラーに `{"error":{"code":"…","message":"…"}}` を返します。
+
+Linux の待機には `busctl` と `Type=oneshot` が必要です。Windows ではタスク スケジューラの **すべてのタスク履歴を有効にする** を選んでください。無効なら `--wait` は開始前に `HISTORY_DISABLED` を返します。任意の Unix cron バックエンドでは、手動実行に登録時のディレクトリ、ランタイム、PATH と呼び出し元の他の環境変数を使い、スクリプトの終了結果を返します。cron の `status` は履歴を取得できず `unknown` を返します。
+
+最近の出力は `logs --tail 20` で確認できます。バックエンドは `CRONLY_BACKEND` で指定します。`cronly --lang en doctor` で英語の診断を表示できます。
 
 <a id="migration"></a>
 

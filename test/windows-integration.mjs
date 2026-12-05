@@ -100,6 +100,18 @@ try {
   } while (result !== '7' && Date.now() < deadlineForResult)
   assert.equal(result, '7')
   assert.match(run('logs', '--id', id), /deliberate failure/)
+  const history = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    "(Get-WinEvent -ListLog 'Microsoft-Windows-TaskScheduler/Operational').IsEnabled"], { encoding: 'utf8' }).trim()
+  const waited = spawnSync(process.execPath, [cli, 'run', '--id', id, '--wait', '--json'], { env, encoding: 'utf8' })
+  if (history === 'True') {
+    assert.equal(waited.status, 7, waited.stderr)
+    const receipt = JSON.parse(waited.stdout)
+    assert.ok(receipt.runId)
+    assert.deepEqual(JSON.parse(run('status', '--id', id)), receipt)
+  } else {
+    assert.equal(waited.status, 1)
+    assert.equal(JSON.parse(waited.stderr).error.code, 'HISTORY_DISABLED')
+  }
   // Edit our disposable task independently of Cronly, as Task Scheduler's GUI would.
   const changes = [
     '$d.Settings.MultipleInstances=1', '$d.Settings.DisallowStartIfOnBatteries=$true',

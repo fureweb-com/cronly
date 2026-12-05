@@ -471,7 +471,7 @@ export async function runSystemServiceTests({ test, testAsync }) {
   await testAsync('system service can add, start, read namespace logs and remove only its own timer', () => fixture(async ctx => {
     const { scheduler, path, stamp, enabled, faults, journals } = ctx
     await assert.rejects(scheduler.add({ ...spec, service: 'missing.service' }), /existing system service/)
-    for (const action of ['run', 'logs', 'remove']) await assert.rejects(scheduler[action](service), /No Cronly timer/)
+    for (const action of ['run', 'monitor', 'logs', 'remove']) await assert.rejects(scheduler[action](service), /No Cronly timer/)
     writeFileSync(stamp(timer), '')
     await assert.rejects(scheduler.add(spec), /obsolete timer timestamp/)
     rmSync(stamp(timer))
@@ -480,6 +480,17 @@ export async function runSystemServiceTests({ test, testAsync }) {
     assert.equal(result.timers[0].timer, timer)
     assert.equal((await scheduler.list())[0].next, 'next')
     await scheduler.run(service)
+    await scheduler.run(service, true)
+    assert.equal((await (await scheduler.monitor(service)).status()).state, 'unknown')
+    const output = []
+    const terminal = { state: 'failed', runId: 'attempt', exitCode: 7, signal: null }
+    const api = { monitor: async () => ({ start: async () => async () => terminal, status: async () => terminal }), run: scheduler.run }
+    const invoke = (action, flags) => systemServiceCommand([action, 'example'], flags, { platform: 'linux', scheduler: api, print: value => output.push(JSON.parse(value)) })
+    assert.equal(await invoke('run', { wait: true }), 7)
+    await invoke('status', { json: true })
+    assert.deepEqual(output[0], output[1])
+    assert.equal(await invoke('run', { json: true }), 0)
+    assert.equal(output[2].state, 'requested')
     assert.equal(await scheduler.logs(service), 'Service complete\n')
     await scheduler.logs(service, '9')
     assert.deepEqual(journals[1], ['--no-pager', '--unit=example.service', '--namespace=example-journal', '--lines=9'])
