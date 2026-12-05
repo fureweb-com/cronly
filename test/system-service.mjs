@@ -1,7 +1,7 @@
 import assert from 'assert/strict'
 import { spawnSync } from 'child_process'
 import { fileURLToPath } from 'url'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { buildServiceTimer, createServiceScheduler, parseServiceTimer, systemServiceCommand } from '../lib/system-service.mjs'
@@ -48,6 +48,7 @@ async function fixture(action, { existing = true } = {}) {
       const fail = detail => ({ ok: false, detail })
       if (binary === '/usr/bin/systemd-analyze') {
         analyzed.push(args)
+        if (args[0] === 'verify' && faults.verify) return fail('timer verification failed')
         return args[1] === faults.backup ? fail('calendar invalid') : ok()
       }
       if (binary === '/usr/bin/journalctl') {
@@ -87,6 +88,12 @@ async function fixture(action, { existing = true } = {}) {
           enabled.add(name)
           assert.equal([...enabled].filter(unit => fileTarget(unit) === fileTarget(name)).length, 1)
           if (name === faults.enable) return fail('partial enable failed')
+        }
+      } else if (verb === 'restart') {
+        assert.deepEqual(names, [timer])
+        if (faults.restart > 0) {
+          faults.restart--
+          return fail('restart failed')
         }
       } else if (verb === 'disable') {
         if (names.includes(faults.disable)) return fail('disable failed')
@@ -234,6 +241,122 @@ export async function runSystemServiceTests({ test, testAsync }) {
     await assert.rejects(scheduler.add(spec), /rollback failed:.*disable failed$/)
   }, { existing: false }))
 
+  await testAsync('repeating add updates a migrated timer in place and skips an identical schedule', () => fixture(async ctx => {
+    const { scheduler, path, stamp, calls, enabled, faults } = ctx
+    writeFileSync(path(old), oldContents.replace('AccuracySec=', 'OnCalendar=weekly\nAccuracySec='))
+    await scheduler.migrate([old])
+    chmodSync(path(timer), 0o640)
+    const lastTrigger = statSync(stamp(timer)).mtimeMs
+    const schedule = { service, calendar: ['*-*-* 03:00:00 Asia/Seoul'] }
+    const expected = { ...spec, ...schedule }
+    calls.length = 0
+    const result = await scheduler.add(schedule)
+    assert.deepEqual(result, { timers: [{ ...expected, timer }], backup: null })
+    assert.equal(readFileSync(path(timer), 'utf8'), buildServiceTimer(expected))
+    assert.equal(statSync(path(timer)).mode & 0o777, 0o640)
+    assert.equal(statSync(stamp(timer)).mtimeMs, lastTrigger)
+    assert.equal(readFileSync(path(service), 'utf8'), serviceContents)
+    assert.deepEqual([...enabled], [timer])
+    const changes = () => calls.filter(([verb]) => verb !== 'show')
+    assert.deepEqual(changes(), [['daemon-reload'], ['restart', '--', timer]])
+
+    const inode = statSync(path(timer)).ino
+    calls.length = 0
+    assert.deepEqual(await scheduler.add(schedule), result)
+    assert.equal(statSync(path(timer)).ino, inode)
+    assert.deepEqual(changes(), [])
+
+    faults.properties = name => name === timer ? { NeedDaemonReload: 'yes' } : undefined
+    await scheduler.add(schedule)
+    assert.deepEqual(changes(), [['daemon-reload'], ['restart', '--', timer]])
+  }))
+
+  await testAsync('service add preserves omitted options and the stopped state through the CLI', () => fixture(async ctx => {
+    const { scheduler, path, enabled, calls, faults } = ctx
+    const add = flags => systemServiceCommand(['add', service], flags, {
+      scheduler, platform: 'linux', userId: 0, print() {},
+    })
+    const read = () => parseServiceTimer(readFileSync(path(timer), 'utf8'), service)
+    await add({ 'on-calendar': 'daily' })
+    assert.deepEqual(read(), { service, calendar: ['daily'], accuracy: '1s', persistent: true })
+    await add({ 'on-calendar': 'weekly', accuracy: '7min', persistent: 'false' })
+    assert.deepEqual(read(), { service, calendar: ['weekly'], accuracy: '7min', persistent: false })
+
+    faults.properties = name => name === timer ? { ActiveState: 'inactive' } : undefined
+    calls.length = 0
+    await add({ 'on-calendar': 'monthly' })
+    assert.deepEqual(read(), { service, calendar: ['monthly'], accuracy: '7min', persistent: false })
+    assert.deepEqual(calls.filter(([verb]) => verb !== 'show'), [['daemon-reload']])
+    assert.deepEqual([...enabled], [timer])
+  }, { existing: false }))
+
+  await testAsync('rescheduling rejects modified timers, overrides and conflicting triggers before writing', () => fixture(async ctx => {
+    const { scheduler, path, calls, faults } = ctx
+    await scheduler.add(spec)
+    const original = buildServiceTimer(spec)
+    const next = { service, calendar: ['daily'] }
+    calls.length = 0
+    writeFileSync(path(timer), original + '# edited by operator\n')
+    await assert.rejects(scheduler.add(next), /not the Cronly definition/)
+    assert.equal(readFileSync(path(timer), 'utf8'), original + '# edited by operator\n')
+    writeFileSync(path(timer), original)
+    faults.properties = name => name === timer ? { DropInPaths: '/foreign' } : undefined
+    await assert.rejects(scheduler.add(next), /foreign definition/)
+    faults.properties = undefined
+    faults.foreign = 'foreign.timer'
+    await assert.rejects(scheduler.add(next), /foreign.timer/)
+    assert.equal(readFileSync(path(timer), 'utf8'), original)
+    assert.deepEqual(calls.filter(([verb]) => verb !== 'show'), [])
+  }, { existing: false }))
+
+  await testAsync('concurrent schedule updates inherit the latest settings under the service lock', () => fixture(async ctx => {
+    const { scheduler, path, enabled } = ctx
+    await scheduler.add({ service, calendar: ['daily'] })
+    await Promise.all([
+      scheduler.add({ service, calendar: ['weekly'], accuracy: '8s' }),
+      scheduler.add({ service, calendar: ['monthly'], persistent: false }),
+    ])
+    const saved = parseServiceTimer(readFileSync(path(timer), 'utf8'), service)
+    assert.ok(['weekly', 'monthly'].includes(saved.calendar[0]))
+    assert.equal(saved.accuracy, '8s')
+    assert.equal(saved.persistent, false)
+    assert.deepEqual([...enabled], [timer])
+  }, { existing: false }))
+
+  await testAsync('rescheduling restores the previous timer on verification, reload and restart failures', () => fixture(async ctx => {
+    const { scheduler, path, stamp, calls, enabled, faults } = ctx
+    await scheduler.migrate([old])
+    const original = readFileSync(path(timer), 'utf8')
+    const lastTrigger = statSync(stamp(timer)).mtimeMs
+    const next = { service, calendar: ['weekly'] }
+    faults.verify = true
+    calls.length = 0
+    await assert.rejects(scheduler.add(next), /timer verification failed/)
+    assert.deepEqual(calls.filter(([verb]) => verb !== 'show'), [])
+    assert.equal(readFileSync(path(timer), 'utf8'), original)
+    faults.verify = false
+    faults.properties = name => name === timer && readFileSync(path(timer), 'utf8').includes('OnCalendar=weekly')
+      ? { LoadState: 'error' } : undefined
+    await assert.rejects(scheduler.add(next), /could not be loaded/)
+    assert.equal(readFileSync(path(timer), 'utf8'), original)
+    faults.properties = undefined
+    faults.reload = 1
+    await assert.rejects(scheduler.add(next), /reload failed/)
+    assert.equal(readFileSync(path(timer), 'utf8'), original)
+    faults.restart = 1
+    calls.length = 0
+    await assert.rejects(scheduler.add(next), /restart failed/)
+    assert.deepEqual(calls.filter(([verb]) => verb === 'restart'), [['restart', '--', timer], ['restart', '--', timer]])
+    assert.equal(readFileSync(path(timer), 'utf8'), original)
+    assert.deepEqual([...enabled], [timer])
+    assert.equal(statSync(stamp(timer)).mtimeMs, lastTrigger)
+    faults.reload = 2
+    await assert.rejects(scheduler.add(next), /reload failed; rollback failed: systemctl: reload failed/)
+    assert.equal(readFileSync(path(timer), 'utf8'), original)
+    await scheduler.add(next)
+    assert.deepEqual((await scheduler.list())[0].calendar, next.calendar)
+  }))
+
   await testAsync('system service CLI dispatch checks OS and privileges and formats the results', async () => {
     const cli = fileURLToPath(new URL('../bin/cronly.mjs', import.meta.url))
     const help = spawnSync(process.execPath, [cli, 'service', '--help'], { encoding: 'utf8' })
@@ -274,8 +397,8 @@ export async function runSystemServiceTests({ test, testAsync }) {
     await invoke(['logs', service], { tail: '5' })
     await invoke(['remove', service])
     assert.deepEqual(calls, [
-      ['add', { service, calendar: ['daily'], accuracy: '1s', persistent: false }],
-      ['add', { service, calendar: ['hourly'], accuracy: '10s', persistent: true }],
+      ['add', { service, calendar: ['daily'], accuracy: undefined, persistent: false }],
+      ['add', { service, calendar: ['hourly'], accuracy: '10s' }],
       ['migrate', [old], { dryRun: true }], ['list'], ['run', service], ['logs', service, '5'], ['remove', service],
     ])
     assert.equal(output.at(-1), 'one log\n')
