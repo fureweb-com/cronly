@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { parseArgv } from '../lib/cli.mjs'
 import { buildServiceTimer, createServiceScheduler, parseServiceTimer, systemServiceCommand } from '../lib/system-service.mjs'
 
 const service = 'example.service'
@@ -290,6 +291,58 @@ export async function runSystemServiceTests({ test, testAsync }) {
     assert.deepEqual([...enabled], [timer])
   }, { existing: false }))
 
+  await testAsync('daily shorthand reschedules the same timer as a full service name and native calendar', () => fixture(async ctx => {
+    const { scheduler, path, calls, enabled } = ctx
+    const output = []
+    function cli(...argv) {
+      const { args, flags } = parseArgv(['node', 'cronly', 'service', ...argv])
+      return systemServiceCommand(args, flags, {
+        scheduler, platform: 'linux', userId: 0, print: value => output.push(value), write: value => output.push(value),
+      })
+    }
+    await cli('add', service, '--on-calendar', '*-*-* 02:00:00', '--accuracy', '10s', '--persistent', 'false')
+    await cli('add', 'example', '--daily', '03:00')
+    assert.deepEqual(parseServiceTimer(readFileSync(path(timer), 'utf8'), service), {
+      service, calendar: ['*-*-* 03:00:00'], accuracy: '10s', persistent: false,
+    })
+    assert.deepEqual([...enabled], [timer])
+
+    const inode = statSync(path(timer)).ino
+    calls.length = 0
+    await cli('add', 'example', '--daily=03:00')
+    await cli('add', service, '--on-calendar', '*-*-* 03:00:00')
+    assert.equal(statSync(path(timer)).ino, inode)
+    assert.deepEqual(calls.filter(([verb]) => verb !== 'show'), [])
+
+    await cli('run', 'example')
+    assert.deepEqual(calls.at(-1), ['start', '--', service])
+    await cli('logs', 'example', '--tail', '2')
+    assert.equal(output.at(-1), 'Service complete\n')
+    await cli('remove', 'example')
+    assert.equal(existsSync(path(timer)), false)
+  }, { existing: false }))
+
+  await testAsync('daily scheduling validates the clock, conflicts and service names before dispatch', async () => {
+    const saved = []
+    const add = (name, flags) => systemServiceCommand(['add', name], flags, {
+      platform: 'linux', userId: 0, scheduler: { add: spec => saved.push(spec) }, print() {},
+    })
+    await assert.rejects(add('example', {}), /--daily HH:MM/)
+    for (const daily of [true, '']) await assert.rejects(add('example', { daily }), /--daily/)
+    for (const daily of ['3:00', '24:00', '12:60', '03:00 UTC']) await assert.rejects(add('example', { daily }), /HH:MM/)
+    await assert.rejects(add('example', { daily: '03:00', 'on-calendar': 'weekly' }), /--daily, --on-calendar/)
+    for (const name of ['example.timer', 'example.socket', 'worker@', '../other', '', undefined]) {
+      await assert.rejects(add(name, { daily: '00:00' }), /Expected a service name/)
+    }
+    assert.deepEqual(saved, [])
+
+    await add('report.v2@west.eu', { daily: '00:00' })
+    await add('report.v2@west.eu.service', { daily: '23:59' })
+    assert.deepEqual(saved.map(spec => [spec.service, spec.calendar]), [
+      ['report.v2@west.eu.service', ['*-*-* 00:00:00']], ['report.v2@west.eu.service', ['*-*-* 23:59:00']],
+    ])
+  })
+
   await testAsync('rescheduling rejects modified timers, overrides and conflicting triggers before writing', () => fixture(async ctx => {
     const { scheduler, path, calls, faults } = ctx
     await scheduler.add(spec)
@@ -361,6 +414,7 @@ export async function runSystemServiceTests({ test, testAsync }) {
     const cli = fileURLToPath(new URL('../bin/cronly.mjs', import.meta.url))
     const help = spawnSync(process.execPath, [cli, 'service', '--help'], { encoding: 'utf8' })
     assert.equal(help.status, 0, help.stderr)
+    assert.match(help.stdout, /service add NAME --daily HH:MM/)
     assert.match(help.stdout, /cronly service migrate/)
     const overview = spawnSync(process.execPath, [cli, 'service', '--lang', 'ko'], { encoding: 'utf8' })
     assert.equal(overview.status, 0, overview.stderr)

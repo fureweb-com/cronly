@@ -137,16 +137,17 @@ CLI를 업그레이드해도 기존 작업은 사용자 crontab에 남아요. �
 
 시스템 관리자에 설치된 서비스는 `cronly service`로 예약해요. Cronly는 기존 서비스를 가리키는 시스템 타이머만 만들어요. 서비스 계정, 자격증명 파일, 권한과 로그는 기존 서비스 설정을 따릅니다.
 
-같은 서비스에 `service add`를 다시 실행하면 새 표현식이 기존 달력 일정 전체를 대체해요. `--accuracy`와 `--persistent`를 생략하면 기존 설정을 사용해요. 중지한 타이머의 일정도 중지 상태에서 바꿀 수 있어요.
+`backup`은 `backup.service`를 가리켜요. 매일 같은 시각에 실행하려면 서버의 현지 시간 기준으로 `--daily HH:MM`을 쓰세요. 같은 서비스에 `service add`를 다시 실행하면 기존 일정 전체를 바꿔요. `--accuracy`와 `--persistent`를 생략하면 기존 설정을 사용해요. 중지한 타이머의 일정도 중지 상태에서 바꿀 수 있어요.
 
 ```sh
-sudo cronly service add backup.service --on-calendar '*-*-* 02:00:00'
-sudo cronly service add backup.service --on-calendar '*-*-* 03:00:00'
+sudo cronly service add backup --daily 03:00
 cronly service list
-sudo cronly service run backup.service
-sudo cronly service logs backup.service --tail 20
-sudo cronly service remove backup.service
+sudo cronly service run backup
+sudo cronly service logs backup --tail 20
+sudo cronly service remove backup
 ```
+
+초나 시간대를 직접 지정하려면 `--on-calendar '*-*-* 03:00:05 Asia/Seoul'`처럼 systemd 표현식을 쓰세요.
 
 기존 예약을 여러 개 옮길 때는 함께 미리 확인한 뒤 전환하세요.
 

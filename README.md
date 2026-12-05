@@ -137,16 +137,17 @@ A `--reboot` job first runs the **next time the user manager starts**. On a serv
 
 Use `cronly service` for a service already installed in the system manager. Cronly creates a system timer targeting the existing unit. The service keeps its user, permissions, environment files and journal.
 
-Run `service add` again to replace the service's entire calendar schedule. Omit `--accuracy` and `--persistent` to keep their current values. You can also reschedule a stopped timer while it is stopped.
+`backup` targets `backup.service`. Use `--daily HH:MM` for a daily run in the server's local time. Run `service add` again to replace the entire calendar schedule. Omit `--accuracy` and `--persistent` to keep their current values. You can also reschedule a stopped timer while it is stopped.
 
 ```sh
-sudo cronly service add backup.service --on-calendar '*-*-* 02:00:00'
-sudo cronly service add backup.service --on-calendar '*-*-* 03:00:00'
+sudo cronly service add backup --daily 03:00
 cronly service list
-sudo cronly service run backup.service
-sudo cronly service logs backup.service --tail 20
-sudo cronly service remove backup.service
+sudo cronly service run backup
+sudo cronly service logs backup --tail 20
+sudo cronly service remove backup
 ```
+
+For seconds or a specific time zone, use a systemd expression such as `--on-calendar '*-*-* 03:00:05 Asia/Seoul'`.
 
 To replace existing calendar timers, preview all of them together before applying the migration:
 
