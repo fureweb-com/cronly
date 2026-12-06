@@ -49,6 +49,14 @@ cronly run --name weekday-report --wait
 
 スクリプトが出力した UTC 時刻は `cronly logs --name weekday-report` で確認できます。以下の例をすべて試したら、`cronly remove --name weekday-report` で予定を削除します。
 
+## Cronly の更新
+
+次のリリースから `cronly update` を使えます。2.1.1 以前のバージョンをお使いの場合は、新しいリリースの公開後に `npm install --global @fureweb/cronly@latest` で更新してください。
+
+`cronly update` を実行すると、npm の最新版をすぐに確認できます。対話型の端末では、`cronly` を単独で実行したときやスクリプト管理コマンドが成功した後にも、現地の日付で1日1回確認します。新しいバージョンがあれば現在のバージョンと併せて表示します。`y` を入力すると使用中の npm グローバルインストールを表示されたバージョンに更新し、Enter を押すと見送ります。
+
+自動化では `cronly update --json` で、インストールせずに `currentVersion`、`latestVersion`、`updateAvailable` を取得できます。パイプ、CI、サービス操作、ヘルプ、バージョン表示、機械可読な出力では自動確認を省略します。端末でも自動確認を無効にするには `CRONLY_NO_UPDATE_CHECK=1` を設定してください。プロジェクトの依存関係、ソースのチェックアウト、`npx` で実行した場合は、元のインストール方法で更新してください。
+
 ## 実行環境
 
 | プラットフォーム | 必要なシステム機能 |

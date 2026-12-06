@@ -49,6 +49,14 @@ cronly run --name weekday-report --wait
 
 运行 `cronly logs --name weekday-report` 可查看脚本输出的 UTC 时间。试完后面的示例后，可用 `cronly remove --name weekday-report` 删除该计划。
 
+## 更新 Cronly
+
+从下一个版本开始，可以使用 `cronly update`。如果当前版本为 2.1.1 或更早，请在新版本发布后先运行 `npm install --global @fureweb/cronly@latest` 升级。
+
+运行 `cronly update` 可立即检查 npm 上的最新版本。在交互式终端中，单独运行 `cronly` 或成功执行脚本管理命令后，也会按本地日期每天自动检查一次。如果有新版本，Cronly 会显示当前版本和新版本。输入 `y` 会将当前使用的 npm 全局安装更新到显示的版本，按 Enter 即可跳过。
+
+自动化脚本可以用 `cronly update --json` 查询 `currentVersion`、`latestVersion` 和 `updateAvailable`，无需安装更新。管道、CI、服务命令、帮助、版本查询和机器可读输出均跳过每日检查。在终端设置 `CRONLY_NO_UPDATE_CHECK=1` 也可关闭每日检查。通过项目依赖、源码检出或 `npx` 使用 Cronly 时，请使用原来的安装方式更新。
+
 ## 运行条件
 
 | 平台 | 所需系统组件 |

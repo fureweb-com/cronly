@@ -49,6 +49,14 @@ cronly run --name weekday-report --wait
 
 스크립트가 출력한 UTC 시각은 `cronly logs --name weekday-report`로 확인하세요. 아래 예제를 모두 마치면 `cronly remove --name weekday-report`로 일정을 삭제하세요.
 
+## Cronly 업데이트
+
+다음 릴리스부터 `cronly update`를 쓸 수 있어요. 2.1.1 이하를 사용 중이라면 새 릴리스가 나온 뒤 `npm install --global @fureweb/cronly@latest`로 처음 한 번 업데이트하세요.
+
+`cronly update`를 실행하면 지금 npm의 최신 버전을 확인해요. 일반 터미널에서 `cronly`만 실행하거나 스크립트 관리 명령이 성공하면 현지 날짜 기준 하루 한 번 자동으로 확인해요. 새 버전이 있으면 현재 버전과 새 버전을 보여줘요. `y`를 입력하면 사용 중인 npm 전역 설치본을 표시된 버전으로 업데이트하고, Enter를 누르면 건너뛰어요.
+
+자동화에서는 `cronly update --json`으로 설치 없이 `currentVersion`, `latestVersion`, `updateAvailable`을 확인할 수 있어요. 파이프·CI 환경, 서비스 명령, 도움말, 버전 조회, 기계 판독용 출력에서는 자동 확인을 건너뛰어요. 터미널에서도 자동 확인을 끄려면 `CRONLY_NO_UPDATE_CHECK=1`을 설정하세요. 프로젝트 의존성, 소스 체크아웃, `npx`로 실행한 사본은 원래 설치한 도구로 업데이트하세요.
+
 ## 실행에 필요한 구성 요소
 
 | 플랫폼 | 시스템 요구사항 |

@@ -1,4 +1,5 @@
 import { testRunResults } from './run-results.mjs'
+import { testUpdates } from './update.mjs'
 import { testNativeFormats } from './native-formats.mjs'
 import { checkNamedJobs } from './named-jobs.mjs'
 import { runWindowsTests } from './windows.mjs'
@@ -3358,6 +3359,7 @@ await testAsync('machine-readable cron commands preserve exit status and reserve
 }))
 
 await testRunResults({ test, testAsync })
+await testUpdates({ test, testAsync })
 testNativeFormats(test)
 await runWindowsTests({ test, testAsync, captureLogs, withPatchedVersion })
 await runSystemdTests({ test, testAsync, captureLogs, withPatchedVersion })
