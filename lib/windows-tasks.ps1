@@ -61,10 +61,10 @@ function Get-LatestRunEvent([string]$filter, [string]$types) {
                 foreach ($node in ([xml]$record.ToXml()).Event.EventData.Data) { $data[$node.Name] = $node.InnerText }
                 $id = $data['TaskInstanceId']
                 if (!$id) { $id = $data['InstanceId'] }
+                if ($id) { $id = ([guid]$id).ToString('B').ToUpperInvariant() }
                 return @{
                     type=$record.Id; sequence=$record.RecordId
-                    runId=if ($id) { ([guid]$id).ToString('B').ToUpperInvariant() }
-                    result=$data['ResultCode']
+                    runId=$id; result=$data['ResultCode']
                 }
             } finally { $record.Dispose() }
         }
