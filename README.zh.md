@@ -1,4 +1,4 @@
-# Cronly 2.1.0
+# Cronly 2.1.1
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -7,53 +7,58 @@
 
 [English](./README.md) | [한국어](./README.ko.md) | [日本語](./README.ja.md) | **中文**
 
-Cronly 使用 **Linux 的 systemd 用户定时器**、**macOS 的 launchd LaunchAgent** 和 **Windows 内置的任务计划程序**来定时执行脚本。Linux 的 systemd 用户管理器运行时，无需安装 Cronie 或 `crontab`。Cronly 也没有 npm 运行时依赖。
+Cronly 使用 **Linux 的 systemd 用户定时器**、**macOS 的 launchd LaunchAgent** 和 **Windows 内置的任务计划程序**定时执行脚本。使用 `run --wait` 可以立即运行一次已注册的脚本，并以 JSON 格式获取执行状态和退出码。Cronly 没有 npm 运行时依赖。
 
 如果 Linux 上已经有定时任务，请先查看[如何将 1.x 的 cron 任务迁移到 systemd](#migration)。
 
-## 运行条件
-
-| 平台 | 所需系统组件 |
-| --- | --- |
-| Linux | systemd 237 或更高版本的用户管理器、`systemctl --user`、`/bin/sh` |
-| macOS | 图形登录会话、`launchctl`，以及检查旧任务所用的系统 `crontab` 命令 |
-| Windows | 已登录的用户会话、任务计划程序服务、Windows PowerShell 5.1、Windows Script Host（JScript） |
-| 可选 cron（Unix） | `crontab`、运行中的 cron 调度器、`/bin/sh` |
-
 ## 安装并注册第一个任务
 
-需要 Node.js 14.8.0 或更高版本。在 Windows 上，可在命令提示符中运行以下示例。如果 PowerShell 的执行策略阻止 npm 的启动脚本，请使用 `npm.cmd`、`npx.cmd` 和 `cronly.cmd`。
-
-使用 Cronly 2.1.0 可以获取 JSON 格式的执行结果，并为 Linux 系统服务设置计划。
+需要 Node.js 14.8.0 或更高版本。在 Windows 上，请在命令提示符中运行以下示例。使用 `--wait` 前，请在任务计划程序中**启用所有任务历史记录**。
 
 ```bash
-npm install --global @fureweb/cronly@2.1.0
+npm install --global @fureweb/cronly@2.1.1
 cronly --version
 ```
 
-`cronly --version` 应显示 `2.1.0`。在 npm 发布前也可以从本地检出目录依次运行 `npm pack` 和 `npm install --global ./fureweb-cronly-2.1.0.tgz` 进行安装。发布后可通过 `npx @fureweb/cronly@2.1.0 --help` 查看帮助，无需全局安装。
-
-在准备用来存放任务的空目录中，将下面一行保存为 `report.mjs`。
+`cronly --version` 应显示 `2.1.1`。在准备用来存放脚本的空目录中，将下面一行保存为 `report.mjs`。
 
 ```js
 console.log(new Date().toISOString())
 ```
 
-在同一目录中注册工作日上午 9 点的计划，然后立即执行一次。
+在同一目录中，将脚本设为每个工作日当地时间上午 9 点运行，再立即运行一次并等待结果。
 
 ```bash
 cronly add ./report.mjs --name weekday-report --weekdays --at 09:00
-cronly list
-cronly run --name weekday-report
+cronly run --name weekday-report --wait
 ```
 
-运行 `cronly logs --name weekday-report` 查看输出。如果首次查询为空，只需再次查询日志。出现新的 UTC 时间戳即表示脚本已执行。后续示例仍会使用 `weekday-report`。完成所有示例后，运行 `cronly remove --name weekday-report` 删除该计划。
+以下是 Linux 上的 JSON 输出示例。`state` 为 `succeeded` 且 `exitCode` 为 `0` 表示脚本已成功执行。每次运行的 `runId` 都不同。
 
-如果脚本位于 `/home/lee/jobs/report.mjs`，Linux 上的任务列表会显示如下内容。
-
-```text
-  68b547a7  [weekday-report]  0 9 * * 1-5      /home/lee/jobs/report.mjs  (node, systemd)
+```json
+{
+  "schemaVersion": 1,
+  "backend": "systemd",
+  "target": "68b547a7",
+  "state": "succeeded",
+  "runId": "9fc8af9343534c41a7e529ee10ab6cd8",
+  "exitCode": 0,
+  "signal": null
+}
 ```
+
+运行 `cronly logs --name weekday-report` 可查看脚本输出的 UTC 时间。试完后面的示例后，可用 `cronly remove --name weekday-report` 删除该计划。
+
+## 运行条件
+
+| 平台 | 所需系统组件 |
+| --- | --- |
+| Linux | systemd 237 或更高版本的用户管理器、`systemctl --user`、`/bin/sh`，使用 `--wait` 还需要 `busctl` |
+| macOS | 图形登录会话、`launchctl`，以及检查旧任务所用的系统 `crontab` 命令 |
+| Windows | 已登录的用户会话、任务计划程序服务、Windows PowerShell 5.1、Windows Script Host（JScript） |
+| 可选 cron（Unix） | `crontab`、运行中的 cron 调度器、`/bin/sh` |
+
+Linux 的 systemd 用户管理器运行时，无需安装 Cronie 或 `crontab`。如果 PowerShell 的执行策略阻止 npm 的启动脚本，请使用 `npm.cmd`、`npx.cmd` 和 `cronly.cmd`。
 
 ## 命名计划
 
@@ -261,6 +266,8 @@ cronly logs --id 68b547a7 --tail 20
 用 `cronly --lang zh --help` 查看脚本命令的中文帮助，用 `cronly service --help` 查看 Linux 系统服务命令。支持的语言代码为 `en`、`ko`、`ja` 和 `zh`。可通过 `CRONLY_LANG` 设置默认语言。
 
 ## 开发与测试
+
+无需全局安装即可用 `npx @fureweb/cronly@2.1.1 --help` 查看帮助。要从本地检出的代码安装，请依次运行 `npm pack` 和 `npm install --global ./fureweb-cronly-2.1.1.tgz`。
 
 Linux、macOS 和 Windows CI 使用 `.nvmrc` 固定的 Node.js LTS 版本。Linux 还会使用最低支持版本 14.8.0 运行真实的 systemd 集成测试。本地检查覆盖率时请使用固定的 LTS 版本。
 
