@@ -1,4 +1,4 @@
-# Cronly 2.0.0
+# Cronly 2.1.0
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -24,12 +24,14 @@ Linux에서 이미 작업을 예약해 두었다면 [1.x cron 작업을 systemd�
 
 Node.js 14.8.0 이상이 필요해요. Windows에서는 아래 명령을 명령 프롬프트에서 실행하세요. PowerShell 실행 정책이 npm의 실행 스크립트를 차단하면 `npm.cmd`, `npx.cmd`, `cronly.cmd`를 사용하세요.
 
+JSON 실행 결과와 Linux 시스템 서비스 예약은 Cronly 2.1.0에서 사용할 수 있어요.
+
 ```bash
-npm install --global @fureweb/cronly@2.0.0
+npm install --global @fureweb/cronly@2.1.0
 cronly --version
 ```
 
-출력되는 버전은 `2.0.0`이에요. `npx @fureweb/cronly@2.0.0 --help`로 도움말을 볼 수 있어요. 소스를 내려받았다면 프로젝트 디렉터리에서 `npm pack`을 실행한 뒤 `npm install --global ./fureweb-cronly-2.0.0.tgz`로 설치할 수도 있어요.
+`cronly --version`의 출력은 `2.1.0`이에요. npm 배포 전에도 저장소에서 `npm pack` 후 `npm install --global ./fureweb-cronly-2.1.0.tgz`로 설치할 수 있어요. 배포 후에는 `npx @fureweb/cronly@2.1.0 --help`로 전역 설치 없이 도움말을 볼 수 있어요.
 
 작업 파일을 보관할 빈 디렉터리에 다음 한 줄을 `report.mjs`로 저장하세요.
 
@@ -45,7 +47,7 @@ cronly list
 cronly run --name weekday-report
 ```
 
-`cronly logs --name weekday-report`로 출력을 확인하세요. 첫 조회가 비어 있다면 로그 조회만 다시 실행하세요. 새 UTC 시각이 찍히면 스크립트가 실행된 거예요. 예제 일정을 끝내려면 `cronly remove --name weekday-report`를 실행하세요.
+`cronly logs --name weekday-report`로 출력을 확인하세요. 첫 조회가 비어 있다면 로그 조회만 다시 실행하세요. 새 UTC 시각이 찍히면 스크립트가 실행된 거예요. 아래 예제에서도 `weekday-report`를 사용해요. 예제를 모두 마치면 `cronly remove --name weekday-report`로 일정을 삭제하세요.
 
 스크립트 경로가 `/home/lee/jobs/report.mjs`라면 Linux 목록에는 이렇게 표시돼요.
 
@@ -57,7 +59,7 @@ cronly run --name weekday-report
 
 같은 스크립트에 여러 일정을 등록할 수 있어요. 이름은 대소문자를 구분하며 현재 사용자가 선택한 스케줄러 안에서 고유해요. 1~64자로, 첫 글자는 한글을 포함한 유니코드 문자나 숫자를 쓰세요. 이후에는 문자와 숫자 외에 `.`, `_`, `-`도 쓸 수 있어요.
 
-같은 파일과 이름으로 `add`를 다시 실행하면 해당 일정을 갱신해요. 같은 파일을 가리키는 심볼릭 링크도 인식해요. 이름 없이 등록한 작업은 별도 일정이에요. `run`, `logs`, `remove`에는 경로, `--name`, `--id` 중 하나를 지정하세요. 한 경로에 일정이 여러 개라면 이름이나 ID로 선택하세요.
+같은 파일과 이름으로 `add`를 다시 실행하면 해당 일정을 갱신해요. 같은 파일을 가리키는 심볼릭 링크도 인식해요. 이름 없이 등록한 작업은 별도 일정이에요. `run`, `status`, `logs`, `remove`에는 경로, `--name`, `--id` 중 하나를 지정하세요. 한 경로에 일정이 여러 개라면 이름이나 ID로 선택하세요.
 
 ```sh
 cronly add ./report.mjs --name weekday-report --weekdays --at 10:00
@@ -68,9 +70,43 @@ cronly remove --name weekend-report
 
 ## 스크립트와 에이전트에서 사용하기
 
-- `add`, `run`, `logs`, `remove`에는 같은 OS 계정, 스케줄러, 작업 이름을 사용하세요. 기본 스케줄러는 OS에 따라 정해져요. 직접 선택할 때는 매번 `CRONLY_BACKEND`에 `systemd`, `launchd`, `windows`, `cron` 중 하나를 지정하세요. `cronly --lang en doctor`는 영어로 점검 결과를 출력하고, 모두 통과하면 종료 코드 0, 문제가 있으면 1을 반환해요.
-- systemd, launchd, Windows에서 `run`의 종료 코드 0은 스케줄러가 실행 요청을 접수했다는 뜻이에요. 선택형 cron 백엔드에서는 등록된 작업 디렉터리·런타임·PATH·출력 설정으로 직접 실행하고, 다른 환경 변수는 호출한 셸에서 상속하며, 스크립트의 종료 코드를 반환해요. 이 환경 차이는 표준 오류로도 안내해요.
-- `logs`는 이전 실행을 포함해 스크립트의 표준 출력과 오류가 담긴 로그 전체를 출력해요. `--tail 20`으로 마지막 20줄만 읽을 수 있어요. 로그 파일이 아직 없으면 표준 오류에 안내를 쓰고 종료 코드 0을 반환해요. 특정 실행의 완료를 확인하려면 제한 시간을 두고 새 시각이나 완료 문구가 기록됐는지 조회하세요. `remove` 전에 로그를 조회할 수 있고, 삭제 후에도 기존 로그 파일은 `add` 때 표시한 경로에 남아요.
+위에서 등록한 `weekday-report`를 등록할 때와 같은 OS 계정과 백엔드로 조회하세요. `backup.service`처럼 이미 설치된 Linux 서비스는 [시스템 서비스 명령](#system-services)을 사용하세요.
+
+```sh
+cronly list --json
+cronly run --name weekday-report --wait --timeout 30
+cronly status --name weekday-report
+cronly logs --name weekday-report --tail 20
+```
+
+`list --json`은 현재 백엔드에 등록된 스크립트 목록을 배열로 반환해요. `valid`가 `true`인 항목의 `id`를 `--id`에, 또는 이름을 `--name`에 전달하세요. 등록 항목이 없으면 `[]`예요.
+
+`run --wait`와 `status`는 각각 stdout에 JSON 객체 하나를 출력해요. `target`은 스크립트의 등록 ID 또는 `.service`를 포함한 유닛 이름이고, `runId`는 개별 실행의 ID예요. `status`는 예약 실행까지 포함해 스케줄러가 기억하는 가장 최근 실행을 보여줘요. 같은 대상에서 두 `runId`가 모두 `null`이 아니고 일치해야 같은 실행으로 볼 수 있어요. 확인할 수 없는 종료 코드와 신호는 `null`이에요.
+
+예를 들어 Linux 스크립트가 종료 코드 7을 반환하면 다음과 같은 결과를 받아요.
+
+```json
+{"schemaVersion":1,"backend":"systemd","target":"68b547a7","state":"failed","runId":"407e4a52bb2f4ddb813fcdb2b8944a91","exitCode":7,"signal":null}
+```
+
+| `state` | 의미와 다음 행동 |
+| --- | --- |
+| `requested` | 네이티브 스케줄러가 `run --json` 요청을 접수했고 `runId`는 `null`이에요. 개별 실행의 결과가 필요하면 처음부터 `--wait`를 쓰세요. |
+| `running` | 작업이 실행 중이에요. 잠시 후 `status`로 다시 조회하세요. |
+| `succeeded` | 스케줄러가 성공을 확인했어요. `run --wait`의 종료 코드는 0이에요. |
+| `failed` | 프로세스나 작업의 종료 코드 `exitCode` 또는 종료 신호 번호 `signal`을 확인하세요. 대기 명령은 종료 코드가 1–255이면 그 값, 그 밖에는 1을 반환해요. |
+| `timeout` | 대기 시간이 지나 CLI가 124로 종료했어요. 작업은 계속될 수 있으니 재실행 전에 `status`를 확인하세요. |
+| `unknown` | 스케줄러에 결과가 남아 있지 않거나 이번 실행을 특정할 수 없어요. 대기 명령은 1로 종료해요. 재시도 전에 작업 로그를 확인하세요. |
+
+`--timeout`은 `--wait`와 함께 1–86400초 사이의 정수로 지정하고, 기본값은 60초예요. `status`는 조회에 성공하면 상태에 관계없이 0으로 종료해요. `run --wait`가 0이 아닌 값으로 끝나도 stdout에서 실행 결과를 읽으세요. JSON 모드의 명령 오류는 stderr에 `{"error":{"code":"…","message":"…"}}`로 출력해요. `ALREADY_RUNNING`이면 `status`를, `NOT_FOUND`이면 `list --json` 또는 `service list`를 확인하세요.
+
+Linux는 `busctl`로 실행을 추적하고 서비스에 설정된 성공 종료 코드를 반영해요.
+
+Windows에서 `--wait`를 쓰려면 작업 스케줄러의 **모든 작업 기록 사용**을 켜세요. 꺼져 있으면 시작 전에 `HISTORY_DISABLED`를 반환해요. 새 실행이 마지막 작업 결과를 덮어쓰면 이전에 실패한 실행의 `exitCode`가 `null`일 수 있어요.
+
+선택형 Unix cron 백엔드는 수동 실행에 등록된 작업 디렉터리·런타임·PATH를 쓰고 나머지 환경 변수는 호출한 셸에서 상속해요. cron의 `run --json`은 스크립트가 끝날 때까지 기다리고, `status`는 `unknown`을 반환해요.
+
+스크립트 출력은 등록한 로그에 쌓여요. 로그 경로가 없는 이전 cron 작업은 JSON 모드에서 스크립트 출력을 생략해요. 스크립트 백엔드는 `CRONLY_BACKEND`에 `systemd`, `launchd`, `windows`, `cron` 중 하나를 지정해 선택할 수 있어요.
 
 <a id="migration"></a>
 
@@ -133,6 +169,39 @@ CLI를 업그레이드해도 기존 작업은 사용자 crontab에 남아요. �
 
 `--reboot` 작업은 **사용자 관리자가 다음에 시작될 때** 처음 실행돼요. 서버에서 로그인 전부터 작업을 실행하고 로그아웃 뒤에도 예약 작업이 계속 돌아가야 한다면 해당 계정에서 `loginctl enable-linger "$USER"`로 linger를 켜 주세요.
 
+<a id="system-services"></a>
+
+### Linux · 기존 시스템 서비스
+
+`cronly service`는 Linux에 설치된 시스템 서비스에 타이머를 추가해요. 예제의 `backup.service`는 `systemctl --system cat backup.service`로 확인할 수 있어요. 다른 서비스를 예약할 때는 `backup`을 해당 서비스 이름으로 바꾸세요. 실행 계정, 권한, 환경 파일과 저널은 기존 서비스 설정을 따라요. 이미 다른 타이머가 이 서비스를 실행한다면 아래의 타이머 이전 절차를 사용하세요.
+
+```sh
+sudo cronly service add backup --daily 03:00
+cronly service list
+sudo cronly service run backup --wait
+cronly service status backup
+sudo cronly service logs backup --tail 20
+```
+
+`service add`, `service list`, `service migrate`는 성공하면 JSON을 반환해요. `service list`에서 타이머별 다음 실행 시각을, `service status`에서 최근 실행 결과를 확인할 수 있어요. `--wait`는 `Type=oneshot` 서비스에서 쓸 수 있어요. 다른 서비스 유형은 `sudo cronly service run backup`으로 시작을 요청하세요. 타이머 등록·삭제와 이전 적용에는 root 권한이 필요해요. 서비스 시작과 저널 열람에는 시스템의 권한 설정이 적용돼요.
+
+`--daily`는 서버의 현지 시각을 사용해요. 초나 시간대를 지정하려면 systemd 달력 표현식을 쓰세요. 같은 서비스에 `add`를 다시 실행하면 일정 전체가 바뀌어요.
+
+```sh
+sudo cronly service add backup --on-calendar '*-*-* 03:00:05 Asia/Seoul'
+```
+
+새 타이머의 기본값은 `--accuracy 1s`와 `--persistent true`예요. 타이머를 다시 활성화하면 systemd가 놓친 예약을 한 번 실행할 수 있어요. 값을 바꾸려면 `service add`에 `--accuracy 10s --persistent false`처럼 옵션을 붙이세요. 일정을 갱신할 때 생략한 옵션은 기존 값을 유지하고, 중지된 타이머는 중지 상태로 남아요. 서비스는 유지하고 일정만 삭제하려면 `sudo cronly service remove backup`을 실행하세요.
+
+기존 타이머를 옮길 때는 교체 대상을 미리 확인한 후 적용하세요.
+
+```sh
+cronly service migrate report.timer archive.timer --dry-run
+sudo cronly service migrate report.timer archive.timer
+```
+
+`/etc/systemd/system`의 달력 타이머 중 `enabled`이고 `active` 상태이며, 별도 덮어쓰기 설정이 없고, 같은 서비스를 실행하는 다른 타이머가 없는 경우에 이전할 수 있어요. 일정, 시간대, 실행 허용 오차와 놓친 예약 처리 설정을 유지해요. 적용 결과의 `backup` 필드에 원본 정의를 보관한 `/var/lib/cronly` 아래의 디렉터리가 표시돼요. 기존 타이머를 끈 뒤 새 타이머를 켜고, 적용에 실패하면 원본 복구를 시도해요. 실행 중인 서비스는 계속 동작해요.
+
 ### macOS · launchd
 
 작업마다 `~/Library/LaunchAgents/com.fureweb.cronly.<id>.plist`를 만들고 사용자의 GUI 로그인 세션에서 실행해요. `--reboot` 작업은 등록, 재등록, 로그인 시 실행돼요. 잠든 동안 놓친 달력 일정은 깨어날 때 한 번으로 합쳐 실행될 수 있어요. 달력 조합이 4,096개를 넘거나 `0 0 */2 * 1`처럼 날짜와 요일 조건을 launchd에서 정확히 표현할 수 없으면 등록 단계에서 알려 줘요.
@@ -172,7 +241,10 @@ Cronly는 자신의 crontab 변경을 한 번에 하나씩 처리해요. `cronta
 | 명령 | 동작 |
 | --- | --- |
 | `cronly list` | 작업 ID, 이름, 일정, 경로, 런타임을 확인해요. |
+| `cronly list --json` | 스크립트 등록 목록을 JSON으로 조회해요. |
 | `cronly run --name weekday-report` | 등록된 작업을 한 번 실행해요. |
+| `cronly run --name weekday-report --wait` | 이번 실행이 끝날 때까지 기다리고 결과를 JSON으로 받아요. |
+| `cronly status --name weekday-report` | 작업을 시작하지 않고 최근 실행 결과를 조회해요. |
 | `cronly logs --name weekday-report --tail 20` | 작업 로그의 마지막 20줄을 출력해요. |
 | `cronly print` | 관리 중인 systemd 유닛, LaunchAgent plist, Windows 작업 XML 또는 crontab 블록 원문을 출력해요. |
 | `cronly doctor` | 스케줄러 상태, 스크립트와 런타임 권한, 로그 경로를 점검해요. 문제가 있으면 종료 코드 1을 반환해요. |
@@ -186,7 +258,7 @@ systemctl --user status cronly-68b547a7.timer
 cronly logs --id 68b547a7 --tail 20
 ```
 
-한국어 전체 도움말은 `cronly --lang ko --help`로 볼 수 있어요. 지원하는 언어 코드는 `en`, `ko`, `ja`, `zh`이고, 기본 언어는 `CRONLY_LANG`으로 지정해요.
+스크립트 명령의 한국어 도움말은 `cronly --lang ko --help`, Linux 시스템 서비스 명령의 도움말은 `cronly service --help`로 확인하세요. 지원하는 언어 코드는 `en`, `ko`, `ja`, `zh`이고, 기본 언어는 `CRONLY_LANG`으로 지정해요.
 
 ## 개발 및 테스트
 

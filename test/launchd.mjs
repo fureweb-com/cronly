@@ -11,6 +11,66 @@ import { buildBlock, makeId } from '../lib/entry.mjs'
 import { withLaunchdSandbox } from './helpers/launchd-sandbox.mjs'
 
 export async function runLaunchdTests({ test, testAsync, captureLogs, withPatchedVersion }) {
+  await testAsync('launchd identifies completions by load and run count, including short jobs and signals', () => withLaunchdSandbox(async ctx => {
+    const file = ctx.script()
+    assert.equal(ctx.cli(['add', file, '--daily', '15:00']).status, 0)
+    const state = ctx.state()
+    const [label] = Object.keys(state)
+    const base = '\tstate = not running\n\truns = 1\n\tresource coalition = {\n\t\tID = 12\n\t}'
+    const next = base.replace('runs = 1', 'runs = 2')
+    const set = (before, after) => {
+      state[label].runView = before
+      state[label].nextView = after
+      ctx.setState(state)
+    }
+    const start = () => ctx.cli(['run', file, '--wait', '--timeout', '1'])
+    for (const [after, expected, code] of [
+      [next + '\n\tlast exit code = 0', 'succeeded', 0],
+      [next + '\n\tlast exit code = 7', 'failed', 7],
+      [next + '\n\tlast terminating signal = Terminated: 15', 'failed', 1],
+      [next, 'unknown', 1], [base, 'timeout', 124],
+      [next.replace('runs = 2', 'runs = 3'), 'unknown', 1],
+      [next.replace('ID = 12', 'ID = 99'), 'unknown', 1],
+      [next + '\n\tpid = 999', 'unknown', 1],
+      [next + '\n\tpid = 4321', 'timeout', 124],
+    ]) {
+      set(base, after)
+      const proc = start()
+      assert.equal(proc.status, code, proc.stderr)
+      assert.equal(JSON.parse(proc.stdout).state, expected)
+    }
+    set('\tstate = not running\n\truns = 0', next.replace('runs = 2', 'runs = 1').replace('ID = 12', ''))
+    assert.equal(JSON.parse(start().stdout).state, 'unknown')
+    set(base + '\n\tpid = 4321')
+    assert.equal(JSON.parse(start().stderr).error.code, 'ALREADY_RUNNING')
+    set(base)
+    state[label].throttle = true
+    ctx.setState(state)
+    assert.equal(start().status, 124)
+    delete state[label].throttle
+    set(base)
+    process.env.LAUNCHD_TEST_FAIL = 'kickstart'
+    try { assert.match(JSON.parse(start().stderr).error.message, /operation denied/) }
+    finally { delete process.env.LAUNCHD_TEST_FAIL }
+    set('\tstate = waiting')
+    assert.equal(JSON.parse(start().stderr).error.code, 'RESULT_UNAVAILABLE')
+    set(base + '\n\tlast exit code = 7')
+    const status = ctx.cli(['status', file])
+    assert.equal(status.status, 0)
+    assert.equal(JSON.parse(status.stdout).runId, '00000000-0000-4000-9000-000000000001/12/1')
+    set('\tstate = spawn scheduled')
+    assert.equal(JSON.parse(ctx.cli(['status', file]).stdout).state, 'running')
+    assert.equal(JSON.parse(ctx.cli(['run', file, '--json']).stdout).state, 'requested')
+    writeFileSync(join(ctx.agents, 'com.fureweb.cronly.broken.plist'), 'broken')
+    const broken = JSON.parse(ctx.cli(['list', '--json']).stdout).find(job => !job.valid)
+    assert.deepEqual([broken.name, broken.path, broken.schedule, broken.runtime], [null, null, null, null])
+    const sysctl = join(ctx.dir, 'bin', 'sysctl')
+    for (const command of ['echo invalid', 'exit 1']) {
+      writeFileSync(sysctl, '#!/bin/sh\n' + command + '\n')
+      assert.equal(JSON.parse(ctx.cli(['status', file]).stderr).error.code, 'RESULT_UNAVAILABLE')
+    }
+  }))
+
   await testAsync('launchd: independent named schedules', () => withLaunchdSandbox(ctx => checkNamedJobs(ctx.script(), captureLogs)))
   await testAsync('launchd: kickstart a registered job and read its original log', () => withLaunchdSandbox(async ctx => {
     const file = ctx.script()

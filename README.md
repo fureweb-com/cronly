@@ -1,4 +1,4 @@
-# Cronly 2.0.0
+# Cronly 2.1.0
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -24,12 +24,14 @@ Upgrading a Linux machine with existing jobs? [Move your 1.x cron jobs to system
 
 Cronly requires Node.js 14.8.0 or later. On Windows, use Command Prompt for these examples. In PowerShell, use `npm.cmd`, `npx.cmd`, and `cronly.cmd` if the execution policy blocks npm's PowerShell launchers.
 
+Install Cronly 2.1.0 to use JSON execution results and Linux system service scheduling.
+
 ```bash
-npm install --global @fureweb/cronly@2.0.0
+npm install --global @fureweb/cronly@2.1.0
 cronly --version
 ```
 
-The version should be `2.0.0`. To view help with npx, run `npx @fureweb/cronly@2.0.0 --help`. From a local checkout, run `npm pack` followed by `npm install --global ./fureweb-cronly-2.0.0.tgz`.
+`cronly --version` should print `2.1.0`. To install from a checkout, including before npm publication, run `npm pack` followed by `npm install --global ./fureweb-cronly-2.1.0.tgz`. After publication, `npx @fureweb/cronly@2.1.0 --help` shows the release’s help without a global install.
 
 In an empty directory where you intend to keep the job, save this line as `report.mjs`.
 
@@ -45,7 +47,7 @@ cronly list
 cronly run --name weekday-report
 ```
 
-Read the output with `cronly logs --name weekday-report`. If the first read is empty, repeat the log command until the new UTC timestamp appears. To stop the example, run `cronly remove --name weekday-report`.
+Read the output with `cronly logs --name weekday-report`. If the first read is empty, repeat the log command until the new UTC timestamp appears. Keep `weekday-report` for the examples below. When finished, run `cronly remove --name weekday-report`.
 
 For a script at `/home/lee/jobs/report.mjs`, the Linux listing looks like this.
 
@@ -57,7 +59,7 @@ For a script at `/home/lee/jobs/report.mjs`, the Linux listing looks like this.
 
 One script can have multiple schedules. A name is case-sensitive and unique within the user's selected scheduler. Use 1–64 Unicode letters or numbers, with `.`, `_`, and `-` also allowed after the first character.
 
-Run `add` again with the same file and name to update the schedule. Cronly recognizes symlinks to the same file. An unnamed registration has its own schedule. For `run`, `logs`, and `remove`, supply one path, `--name`, or `--id`. If a path matches several jobs, select one by name or ID.
+Run `add` again with the same file and name to update the schedule. Cronly recognizes symlinks to the same file. An unnamed registration has its own schedule. For `run`, `status`, `logs`, and `remove`, supply one path, `--name`, or `--id`. If a path matches several jobs, select one by name or ID.
 
 ```sh
 cronly add ./report.mjs --name weekday-report --weekdays --at 10:00
@@ -68,9 +70,43 @@ cronly remove --name weekend-report
 
 ## Using Cronly from scripts and agents
 
-- Use the same OS account, scheduler, and job name for `add`, `run`, `logs`, and `remove`. Cronly selects the platform default. To select a backend explicitly, set `CRONLY_BACKEND` to `systemd`, `launchd`, `windows`, or `cron` on each invocation. `cronly --lang en doctor` prints English diagnostics and exits with 0 when all checks pass or 1 when a check fails.
-- On systemd, launchd, and Windows, exit code 0 from `run` means the scheduler accepted the request. With the optional cron backend, `run` executes the script locally with its registered working directory, runtime, PATH, and redirection, inherits the shell's other environment variables, and returns the script's exit code. Cronly prints this environment notice to stderr.
-- `logs` prints the entire log, including stdout and stderr from prior runs. Use `--tail 20` to read only the last 20 lines. If the log file doesn't exist yet, it prints a notice to stderr and exits with 0. To verify a particular run, poll for a new timestamp or marker with a timeout. Read the log before `remove`. The existing file remains at the path printed by `add`.
+Use the `weekday-report` registration above, under the same OS account and backend. For an installed Linux service such as `backup.service`, use [the system service commands](#system-services).
+
+```sh
+cronly list --json
+cronly run --name weekday-report --wait --timeout 30
+cronly status --name weekday-report
+cronly logs --name weekday-report --tail 20
+```
+
+`list --json` returns an array of script registrations for the selected backend. Use an entry with `valid: true` and pass its `id` to `--id` or its name to `--name`. An empty list is `[]`.
+
+`run --wait` and `status` each write one JSON object to stdout. `target` is the script registration ID or the full service unit name. `runId` identifies one execution. `status` returns the latest execution the scheduler knows about, including scheduled runs. Compare two non-null run IDs for the same target before attributing a result to a request. Unavailable exit codes and signals are `null`.
+
+For example, a Linux script that exits with code 7 produces a result like this.
+
+```json
+{"schemaVersion":1,"backend":"systemd","target":"68b547a7","state":"failed","runId":"407e4a52bb2f4ddb813fcdb2b8944a91","exitCode":7,"signal":null}
+```
+
+| `state` | How to use the result |
+| --- | --- |
+| `requested` | The native scheduler accepted `run --json` and returned `runId: null`. Choose `--wait` when starting a job whose result you need. |
+| `running` | The scheduler sees a live execution. Read `status` again later. |
+| `succeeded` | The scheduler confirmed success. `run --wait` exits with 0. |
+| `failed` | Read the process or action `exitCode`, or the numeric termination `signal`. The wait returns the exit code if it is 1–255, otherwise 1. |
+| `timeout` | The wait expired and the CLI exits with 124. The job can still finish. Check `status` before starting it again. |
+| `unknown` | The scheduler has no retained result or Cronly could not identify this execution. A wait exits with 1. Check the job log before retrying. |
+
+`--timeout` takes a whole number of seconds from 1 to 86400 with `--wait`. The default is 60. A successful `status` query exits with 0 for every state. When `run --wait` exits nonzero, read stdout for an execution result. Command errors in JSON mode go to stderr as `{"error":{"code":"…","message":"…"}}`. For `ALREADY_RUNNING`, check `status`. For `NOT_FOUND`, check `list --json` or `service list`.
+
+Linux uses `busctl` for observed starts and honors the service’s configured success exit codes.
+
+Windows requires **All Tasks History** in Task Scheduler for `--wait` and returns `HISTORY_DISABLED` before starting if it is disabled. If a newer run replaces the last task result, an earlier failed run can report `"exitCode": null`.
+
+The optional Unix cron backend runs manual requests in the registered directory with the registered runtime and PATH, inheriting other variables from the calling shell. Its `run --json` waits for the script. Cron `status` returns `unknown`.
+
+Script output goes to the registered log. JSON mode suppresses script output for legacy cron entries without a log. Set `CRONLY_BACKEND` to `systemd`, `launchd`, `windows`, or `cron` to select a script scheduler.
 
 <a id="migration"></a>
 
@@ -133,6 +169,39 @@ If one of the two unit files is missing or edited, repeat the original `add` com
 
 A `--reboot` job first runs the **next time the user manager starts**. On a server where jobs must run from boot and continue after logout, enable lingering for the account with `loginctl enable-linger "$USER"`.
 
+<a id="system-services"></a>
+
+### Linux · existing system services
+
+`cronly service` schedules a service that already exists in the Linux system manager. Check the example unit with `systemctl --system cat backup.service`, or replace `backup` with a service installed on your host. Its user, permissions, environment files and journal stay with the service. If a native timer already triggers it, use the migration steps below.
+
+```sh
+sudo cronly service add backup --daily 03:00
+cronly service list
+sudo cronly service run backup --wait
+cronly service status backup
+sudo cronly service logs backup --tail 20
+```
+
+`service add`, `service list`, and `service migrate` return JSON on success. `cronly service list` includes the next scheduled time for each timer. `service status` returns the latest execution result. `--wait` requires a `Type=oneshot` service. For other service types, `sudo cronly service run backup` requests a start. Adding or removing a timer and applying a migration require root. Starting a service and reading its journal use the system’s permissions.
+
+`--daily` uses the server’s local time. For seconds or a time zone, use a systemd calendar expression. Running `add` again replaces the entire schedule.
+
+```sh
+sudo cronly service add backup --on-calendar '*-*-* 03:00:05 Asia/Seoul'
+```
+
+New timers default to `--accuracy 1s` and `--persistent true`, which lets systemd catch up a missed calendar run on activation. To change these options, append `--accuracy 10s --persistent false` to either form of `service add`. Updates keep omitted settings and preserve a stopped timer’s state. To remove the schedule and keep the service, run `sudo cronly service remove backup`.
+
+To move existing timers, preview the replacements before applying them.
+
+```sh
+cronly service migrate report.timer archive.timer --dry-run
+sudo cronly service migrate report.timer archive.timer
+```
+
+Migration supports active, enabled calendar timers in `/etc/systemd/system` with no drop-ins and no other timer targeting the same service. Cronly retains the calendar expressions, time zones, accuracy and persistence. The apply result’s `backup` field gives the directory containing the original definitions under `/var/lib/cronly`. Cronly disables the old timers before enabling their successors and attempts to restore the originals if activation fails. An in-flight service keeps running.
+
 ### macOS · launchd
 
 Each job has a `~/Library/LaunchAgents/com.fureweb.cronly.<id>.plist` file and runs in the user’s GUI login session. A `--reboot` job runs on registration, re-registration and login. launchd can combine calendar events missed during sleep into one run on wake. Cronly rejects schedules that exceed 4,096 launchd calendar combinations or require a day/weekday condition that launchd cannot represent, such as `0 0 */2 * 1`.
@@ -172,7 +241,10 @@ Cronly serializes its own changes to the crontab. If you also use `crontab -e`, 
 | Command | What it does |
 | --- | --- |
 | `cronly list` | Show IDs, names, schedules, paths and runtimes. |
+| `cronly list --json` | Return script registrations as JSON. |
 | `cronly run --name weekday-report` | Start the registered job once. |
+| `cronly run --name weekday-report --wait` | Wait for this execution and return its result as JSON. |
+| `cronly status --name weekday-report` | Read the latest execution without starting the job. |
 | `cronly logs --name weekday-report --tail 20` | Print the last 20 lines of the job log. |
 | `cronly print` | Print the managed unit files, LaunchAgent plists, Windows task XML or crontab blocks. |
 | `cronly doctor` | Check scheduler state, script and runtime permissions, and log paths. A failed check sets exit code 1. |
@@ -186,7 +258,7 @@ systemctl --user status cronly-68b547a7.timer
 cronly logs --id 68b547a7 --tail 20
 ```
 
-Use `cronly --lang en --help` for the full CLI reference. The supported language codes are `en`, `ko`, `ja` and `zh`. Set `CRONLY_LANG` to keep a language preference.
+Use `cronly --lang en --help` for script commands and `cronly service --help` for Linux system service commands. The supported language codes are `en`, `ko`, `ja` and `zh`. Set `CRONLY_LANG` to keep a language preference.
 
 ## Development
 

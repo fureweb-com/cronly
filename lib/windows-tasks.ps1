@@ -47,6 +47,75 @@ function Get-ExecutionDefinition([string]$xml) {
     return ($parts -join '')
 }
 
+$history = 'Microsoft-Windows-TaskScheduler/Operational'
+function Get-LatestRunEvent([string]$filter, [string]$types) {
+    $xpath = "*[System[($types)] and EventData[$filter]]"
+    $query = [System.Diagnostics.Eventing.Reader.EventLogQuery]::new($history, 'LogName', $xpath)
+    $query.ReverseDirection = $true
+    $reader = [System.Diagnostics.Eventing.Reader.EventLogReader]::new($query)
+    try {
+        $record = $reader.ReadEvent()
+        if ($record) {
+            try {
+                $data = @{}
+                foreach ($node in ([xml]$record.ToXml()).Event.EventData.Data) { $data[$node.Name] = $node.InnerText }
+                $id = $data['TaskInstanceId']
+                if (!$id) { $id = $data['InstanceId'] }
+                if ($id) { $id = ([guid]$id).ToString('B').ToUpperInvariant() }
+                return @{
+                    type=$record.Id; sequence=$record.RecordId
+                    runId=$id; result=$data['ResultCode']
+                }
+            } finally { $record.Dispose() }
+        }
+    } finally { $reader.Dispose() }
+}
+
+function Get-RunState($task, [string]$instance) {
+    foreach ($active in $task.GetInstances(0)) {
+        $id = ([guid]$active.InstanceGuid).ToString('B').ToUpperInvariant()
+        if (!$instance -or $id -eq $instance) { return @{state='running'; runId=$id} }
+    }
+    if (!(Get-WinEvent -ListLog $history).IsEnabled -or (!$instance -and $task.LastRunTime.Year -lt 2000)) {
+        return @{state='unknown'}
+    }
+    $taskFilter = "Data[@Name='TaskName']='$($task.Path)'"
+    $filter = $taskFilter
+    if ($instance) {
+        $id = ([guid]$instance).ToString('B').ToUpperInvariant()
+        $lower = $id.ToLowerInvariant()
+        $filter += " and (Data='$id' or Data='$lower')"
+    }
+    $types = 'EventID=100 or EventID=111 or EventID=201 or EventID=202 or EventID=203'
+    $event = Get-LatestRunEvent $filter $types
+    if ($event.type -eq 201) {
+        $code = [uint32]::Parse($event.result)
+        if ($code -eq 0) { return @{state='succeeded'; runId=$event.runId; exitCode=0} }
+        if (($code -shr 16) -ne 0x8007) { return @{state='failed'; runId=$event.runId; exitCode=$code} }
+
+        # Event 201 can encode 7, 0x10007 and 0x80070007 as the same HRESULT.
+        # The raw last result belongs to this instance only while its completion
+        # remains the latest task event on both sides of the COM read.
+        $boundaries = "$types or EventID=101 or EventID=102"
+        $latest = Get-LatestRunEvent $taskFilter $boundaries
+        if ($latest.runId -eq $event.runId) {
+            if ($latest.type -eq 201) { return @{state='running'; runId=$event.runId} }
+            if ($latest.type -eq 102) {
+                $raw = [int64]$task.LastTaskResult -band 0xffffffffL
+                $after = Get-LatestRunEvent $taskFilter $boundaries
+                $wrapped = $raw -gt 0 -and $raw -le [int]::MaxValue -and ($raw -band 0xffff) -eq ($code -band 0xffff)
+                if ($after.sequence -eq $latest.sequence -and ($raw -eq $code -or $wrapped)) {
+                    return @{state='failed'; runId=$event.runId; exitCode=$raw}
+                }
+            }
+        }
+        return @{state='failed'; runId=$event.runId; exitCode=$null}
+    }
+    if ($event -and $event.type -ne 100) { return @{state='failed'; runId=$event.runId} }
+    if ($instance) { return @{state='requested'; runId=$instance} }
+    return @{state='unknown'}
+}
+
 try {
     $request = [Console]::In.ReadLine() | ConvertFrom-Json
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -103,6 +172,20 @@ try {
             'run' {
                 if ($blockedBy) { [Console]::Write($blockedBy) }
                 else { $null = $existing.Run($null) }
+            }
+            'startObserved' {
+                $reply = if ($blockedBy) { @{blockedBy=$blockedBy} }
+                    elseif (!(Get-WinEvent -ListLog $history).IsEnabled) { @{error='HISTORY_DISABLED'} }
+                    elseif ($existing.GetInstances(0).Count) { @{error='ALREADY_RUNNING'} }
+                    else {
+                        $running = $existing.Run($null)
+                        @{runId=([guid]$running.InstanceGuid).ToString('B').ToUpperInvariant()}
+                    }
+                [Console]::Write((ConvertTo-Json -Compress $reply))
+            }
+            'runState' {
+                $reply = Get-RunState $existing $request.instance
+                [Console]::Write((ConvertTo-Json -Compress $reply))
             }
             'remove' { $folder.DeleteTask($name, 0) }
             default { throw 'Unknown Cronly task operation' }

@@ -6,6 +6,7 @@ import { join } from 'path'
 import { fileURLToPath } from 'url'
 import { makeId } from '../lib/entry.mjs'
 import { runScheduler } from '../lib/native-scheduler.mjs'
+import { readEntries } from '../lib/windows.mjs'
 
 if (process.platform !== 'win32') throw new Error('Run this integration test in a Windows login session.')
 const dir = mkdtempSync(join(tmpdir(), 'cronly-windows-'))
@@ -100,6 +101,51 @@ try {
   } while (result !== '7' && Date.now() < deadlineForResult)
   assert.equal(result, '7')
   assert.match(run('logs', '--id', id), /deliberate failure/)
+  const history = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    "(Get-WinEvent -ListLog 'Microsoft-Windows-TaskScheduler/Operational').IsEnabled"], { encoding: 'utf8' }).trim()
+  const waited = spawnSync(process.execPath, [cli, 'run', '--id', id, '--wait', '--json'], { env, encoding: 'utf8' })
+  if (history === 'True') {
+    if (waited.status !== 7) {
+      const query = [
+        "$name='\\' + $env:CRONLY_TEST_TASK",
+        `$xpath="*[EventData[Data[@Name='TaskName']='$name']]"`,
+        "Get-WinEvent -LogName 'Microsoft-Windows-TaskScheduler/Operational' -FilterXPath $xpath -MaxEvents 12 | ForEach-Object {",
+        '  $fields = foreach ($field in ([xml]$_.ToXml()).Event.EventData.Data) {',
+        '    if ($field.Name -in "InstanceId","TaskInstanceId","ResultCode","ErrorValue") { $field.Name + "=" + $field.InnerText }',
+        '  }',
+        '  [string]$_.Id + " " + ($fields -join " ")',
+        '}',
+      ].join('\n')
+      const events = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], {
+        env: { ...env, CRONLY_TEST_TASK: nativeName(id) }, encoding: 'utf8',
+      })
+      assert.fail([`Expected exit code 7, received ${waited.status}.`, waited.stdout, waited.stderr,
+        events.stdout, events.stderr].filter(Boolean).join('\n'))
+    }
+    const receipt = JSON.parse(waited.stdout)
+    assert.ok(receipt.runId)
+    assert.equal(receipt.exitCode, 7)
+    assert.deepEqual(JSON.parse(run('status', '--id', id)), receipt)
+
+    // Distinct 32-bit process codes can produce the same event as exit code 7.
+    for (const code of [0, 0x10007, 0x80004005, 0x80070007]) {
+      writeFileSync(file, 'process.exitCode = ' + (code | 0))
+      const next = spawnSync(process.execPath, [cli, 'run', '--id', id, '--wait'], { env, encoding: 'utf8' })
+      assert.equal(next.status, code === 0 ? 0 : 1, next.stderr || next.stdout)
+      const current = JSON.parse(next.stdout)
+      assert.equal(current.state, code === 0 ? 'succeeded' : 'failed')
+      assert.equal(current.exitCode, code)
+      assert.notEqual(current.runId, receipt.runId)
+      assert.deepEqual(JSON.parse(run('status', '--id', id)), current)
+    }
+    const job = (await readEntries()).find(job => job.id === id)
+    const input = JSON.stringify({ op: 'runState', id, previousXml: job.entry.xml, instance: receipt.runId })
+    const older = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', bridge], { input, encoding: 'utf8' })
+    assert.deepEqual(JSON.parse(older), { state: 'failed', runId: receipt.runId, exitCode: null })
+  } else {
+    assert.equal(waited.status, 1)
+    assert.equal(JSON.parse(waited.stderr).error.code, 'HISTORY_DISABLED')
+  }
   // Edit our disposable task independently of Cronly, as Task Scheduler's GUI would.
   const changes = [
     '$d.Settings.MultipleInstances=1', '$d.Settings.DisallowStartIfOnBatteries=$true',

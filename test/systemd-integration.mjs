@@ -1,6 +1,6 @@
 // Run under a Linux systemd user manager. Only register the unique temporary script.
 import { strict as assert } from 'assert'
-import { execFileSync } from 'child_process'
+import { execFileSync, spawnSync } from 'child_process'
 import fs, { existsSync, lstatSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { dirname, join } from 'path'
@@ -35,6 +35,14 @@ try {
     assert.equal(run('logs', '--name', name).trim(), dir + '\ntimer fired')
     assert.equal(run('logs', '--name', name, '--tail', '1'), 'timer fired\n')
     assert.equal(existsSync(log), false)
+    const original = readFileSync(file)
+    writeFileSync(file, 'exit 7')
+    const failed = spawnSync(process.execPath, [cli, 'run', '--name', name, '--wait', '--json'], { env, encoding: 'utf8' })
+    assert.equal(failed.status, 7, failed.stderr)
+    const receipt = JSON.parse(failed.stdout)
+    assert.match(receipt.runId, /^[0-9a-f]{32}$/)
+    assert.deepEqual(JSON.parse(run('status', '--name', name)), receipt)
+    writeFileSync(file, original)
     const service = `cronly-${makeId(file, name)}.service`
     const path = execFileSync('systemctl', ['--user', 'show', '--property=FragmentPath', '--value', service], { encoding: 'utf8' }).trim()
     unlinkSync(path)
@@ -49,6 +57,9 @@ try {
   // The shell opens the file just before Node starts.
   while (existsSync(log) && !readFileSync(log, 'utf8').includes('timer fired') && Date.now() < deadline) await delay(100)
   assert.equal(readFileSync(log, 'utf8').trim(), dir + '\ntimer fired')
+  const scheduled = JSON.parse(run('status', '--id', id))
+  assert.equal(scheduled.state, 'succeeded')
+  assert.equal(scheduled.exitCode, 0)
   run('doctor')
   const timer = `cronly-${id}.timer`
   const timerPath = execFileSync('systemctl', ['--user', 'show', '--property=FragmentPath', '--value', timer], { encoding: 'utf8' }).trim()

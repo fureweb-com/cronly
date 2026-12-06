@@ -22,6 +22,16 @@ async function main() {
   }
   const before = entries.find(entry => entry.id === req.id)
   if (req.op === 'create' ? before : before.source !== 'Cronly/v1' || before.xml !== req.previousXml) throw new Error('Concurrent change')
+  if (req.op === 'startObserved' || req.op === 'runState') {
+    const history = JSON.parse(fs.readFileSync(file + '.history', 'utf8'))
+    if (req.op === 'startObserved') {
+      process.stdout.write(JSON.stringify(blockedBy ? { blockedBy } : history.error ? { error: history.error } : { runId: history.runId }))
+    } else {
+      if (req.instance && req.instance !== history.runId) throw new Error('Wrong instance')
+      process.stdout.write(JSON.stringify(history))
+    }
+    return
+  }
   if (req.op === 'run') {
     if (blockedBy) process.stdout.write(blockedBy)
     else fs.writeFileSync(file + '.last-run', before.id)

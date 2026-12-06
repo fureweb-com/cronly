@@ -4,7 +4,7 @@ import { PassThrough } from 'stream'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { add, doctor, list, logs, print, remove, run } from '../lib/commands.mjs'
+import { status, add, doctor, list, logs, print, remove, run } from '../lib/commands.mjs'
 import { makeId, buildBlock } from '../lib/entry.mjs'
 import { buildSystemdUnits, readSystemdEntries, timerDirectives } from '../lib/systemd.mjs'
 
@@ -52,6 +52,16 @@ export async function runSystemdTests({ test, testAsync, captureLogs, withPatche
     assert.equal(JSON.parse(readFileSync(join(ctx.dir, 'state.json')))[`cronly-${ctx.id}.service`].active, true)
     ctx.properties('LoadState=not-found')
     await assert.rejects(() => run(ctx.file, {}), /not loaded/)
+  }))
+  await testAsync('systemd script status verifies the loaded service and reports native inspection failures', () => sandbox(async ctx => {
+    await captureLogs(() => add(ctx.file, { schedule: '@daily' }))
+    ctx.properties('Id=cronly-' + ctx.id + '.service')
+    assert.equal(JSON.parse((await captureLogs(() => status(ctx.file, {}))).logs[0]).state, 'unknown')
+    writeFileSync(join(ctx.dir, 'state.json.reject-observation'), '')
+    await assert.rejects(() => status(ctx.file, {}), /inspection refused/)
+    rmSync(join(ctx.dir, 'state.json.reject-observation'))
+    ctx.properties('Id=wrong.service')
+    await assert.rejects(() => status(ctx.file, {}), { code: 'NOT_LOADED' })
   }))
   test('systemd: 달력 일정의 월·날짜·요일 조합과 별칭', () => {
     const examples = [

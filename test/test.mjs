@@ -1,7 +1,9 @@
+import { testRunResults } from './run-results.mjs'
 import { testNativeFormats } from './native-formats.mjs'
 import { checkNamedJobs } from './named-jobs.mjs'
 import { runWindowsTests } from './windows.mjs'
 import { runSystemdTests } from './systemd.mjs'
+import { runSystemServiceTests } from './system-service.mjs'
 import { runLaunchdTests } from './launchd.mjs'
 import assert from 'assert/strict'
 import { Writable } from 'stream'
@@ -3312,9 +3314,54 @@ await testAsync('cron: independent named and path-based schedules', () => withMo
   await assert.rejects(() => add(file, { name: 'collision', schedule: '@daily' }), /another registration/)
 }))
 
+await testAsync('machine-readable cron commands preserve exit status and reserve stdout for JSON', () => withMockCrontabEnv({}, async ctx => {
+  const file = ctx.createScript('observed.sh', 'echo from-script; exit 7')
+  assert.equal(ctx.cli(['add', file, '--name', 'observed', '--reboot']).status, 0)
+  const id = makeId(file, 'observed')
+  const listing = JSON.parse(ctx.cli(['list', '--json']).stdout)
+  assert.deepEqual(listing, [{ backend: 'cron', id, valid: true, name: 'observed', path: file, schedule: '@reboot', runtime: 'sh' }])
+  for (const args of [['--json'], ['--wait'], ['--wait', '--json', '--timeout', '1']]) {
+    const proc = ctx.cli(['run', '--id', id, ...args])
+    assert.equal(proc.status, 7, proc.stderr)
+    const report = JSON.parse(proc.stdout)
+    assert.match(report.runId, /^[0-9a-f]{32}$/)
+    assert.equal(report.exitCode, 7)
+    assert.equal(report.target, id)
+    assert.equal(proc.stderr, '')
+  }
+  assert.equal(JSON.parse(ctx.cli(['status', '--name', 'observed']).stdout).state, 'unknown')
+  const legacy = buildBlock({ absolutePath: file, runtime: 'sh', schedule: '@daily' })
+  ctx.setState(legacy)
+  assert.equal(JSON.parse(ctx.cli(['list', '--json']).stdout)[0].name, null)
+  writeFileSync(file, 'echo private-output; exit 0')
+  assert.equal(JSON.parse(ctx.cli(['run', file, '--json']).stdout).state, 'succeeded')
+  writeFileSync(file, 'echo private-output; kill -TERM $$')
+  const signalled = ctx.cli(['run', file, '--json'])
+  assert.equal(signalled.status, 1)
+  assert.equal(JSON.parse(signalled.stdout).signal, 15)
+  writeFileSync(file, 'sleep 1.4; echo done > "' + join(ctx.dir, 'finished') + '"')
+  const timed = ctx.cli(['run', file, '--wait', '--timeout=1'])
+  assert.equal(timed.status, 124)
+  assert.equal(JSON.parse(timed.stdout).state, 'timeout')
+  for (const args of [
+    ['run', '--wait', '--name', 'missing'], ['--json'], ['missing', '--json'],
+    ['run', '--json', '--unknown'], ['run', '--json', '--name'], ['run', '--json', file, file],
+    ['run', '--wait', file, '--timeout', '0'],
+  ]) {
+    const rejected = ctx.cli(args)
+    assert.equal(rejected.status, 1)
+    assert.ok(JSON.parse(rejected.stderr).error.code)
+    assert.equal(rejected.stdout, '')
+  }
+  await new Promise(resolve => setTimeout(resolve, 500))
+  assert.equal(readFileSync(join(ctx.dir, 'finished'), 'utf8').trim(), 'done')
+}))
+
+await testRunResults({ test, testAsync })
 testNativeFormats(test)
 await runWindowsTests({ test, testAsync, captureLogs, withPatchedVersion })
 await runSystemdTests({ test, testAsync, captureLogs, withPatchedVersion })
+await runSystemServiceTests({ test, testAsync })
 await runLaunchdTests({ test, testAsync, captureLogs, withPatchedVersion })
 
 // ── 결과 ────────────────────────────────────────────────────────────────────

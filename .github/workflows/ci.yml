@@ -80,5 +80,7 @@ jobs:
           node-version-file: .nvmrc
       - name: Compare Script Host policy with wscript.exe in the disposable runner account
         run: node test/windows-wsh-policy.mjs --disposable-account
+      - name: Enable Task Scheduler history for execution-result checks
+        run: wevtutil.exe sl Microsoft-Windows-TaskScheduler/Operational /e:true
       - name: Verify real Windows scheduled tasks
         run: npm run test:windows

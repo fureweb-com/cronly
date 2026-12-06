@@ -1,4 +1,4 @@
-# Cronly 2.0.0
+# Cronly 2.1.0
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -24,12 +24,14 @@ Cronly 使用 **Linux 的 systemd 用户定时器**、**macOS 的 launchd Launch
 
 需要 Node.js 14.8.0 或更高版本。在 Windows 上，可在命令提示符中运行以下示例。如果 PowerShell 的执行策略阻止 npm 的启动脚本，请使用 `npm.cmd`、`npx.cmd` 和 `cronly.cmd`。
 
+使用 Cronly 2.1.0 可以获取 JSON 格式的执行结果，并为 Linux 系统服务设置计划。
+
 ```bash
-npm install --global @fureweb/cronly@2.0.0
+npm install --global @fureweb/cronly@2.1.0
 cronly --version
 ```
 
-确认输出的版本为 `2.0.0`。可用 `npx @fureweb/cronly@2.0.0 --help` 查看帮助。如果已有源码，也可以在项目目录中先运行 `npm pack`，再运行 `npm install --global ./fureweb-cronly-2.0.0.tgz`。
+`cronly --version` 应显示 `2.1.0`。在 npm 发布前也可以从本地检出目录依次运行 `npm pack` 和 `npm install --global ./fureweb-cronly-2.1.0.tgz` 进行安装。发布后可通过 `npx @fureweb/cronly@2.1.0 --help` 查看帮助，无需全局安装。
 
 在准备用来存放任务的空目录中，将下面一行保存为 `report.mjs`。
 
@@ -45,7 +47,7 @@ cronly list
 cronly run --name weekday-report
 ```
 
-运行 `cronly logs --name weekday-report` 查看输出。如果首次查询为空，只需再次查询日志。出现新的 UTC 时间戳即表示脚本已执行。要停止这个示例任务，运行 `cronly remove --name weekday-report`。
+运行 `cronly logs --name weekday-report` 查看输出。如果首次查询为空，只需再次查询日志。出现新的 UTC 时间戳即表示脚本已执行。后续示例仍会使用 `weekday-report`。完成所有示例后，运行 `cronly remove --name weekday-report` 删除该计划。
 
 如果脚本位于 `/home/lee/jobs/report.mjs`，Linux 上的任务列表会显示如下内容。
 
@@ -57,7 +59,7 @@ cronly run --name weekday-report
 
 同一脚本可以注册多个计划。名称区分大小写，在当前用户选定的调度器内唯一。名称长度为 1～64 个字符，以 Unicode 字母（含汉字）或数字开头，后续还可使用 `.`、`_` 和 `-`。
 
-用同一文件和名称再次运行 `add` 即可更新该计划。Cronly 也能识别指向同一文件的符号链接。省略名称时会单独注册一个按路径管理的计划。调用 `run`、`logs` 或 `remove` 时，从文件路径、`--name`、`--id` 中选择一项。如果一个路径匹配多个计划，请用名称或 ID 选择其中一个。
+用同一文件和名称再次运行 `add` 即可更新该计划。Cronly 也能识别指向同一文件的符号链接。省略名称时会单独注册一个按路径管理的计划。调用 `run`、`status`、`logs` 或 `remove` 时，从文件路径、`--name`、`--id` 中选择一项。如果一个路径匹配多个计划，请用名称或 ID 选择其中一个。
 
 ```sh
 cronly add ./report.mjs --name weekday-report --weekdays --at 10:00
@@ -68,9 +70,43 @@ cronly remove --name weekend-report
 
 ## 在脚本和智能体中使用
 
-- 调用 `add`、`run`、`logs` 和 `remove` 时，请使用同一操作系统账户、调度器和任务名称。默认调度器由操作系统决定。手动选择时，每次调用都要将 `CRONLY_BACKEND` 设为 `systemd`、`launchd`、`windows` 或 `cron`。`cronly --lang en doctor` 用英语输出诊断结果，检查全部通过时返回 0，发现问题时返回 1。
-- 在 systemd、launchd 和 Windows 上，`run` 返回 0 表示调度器已接受执行请求。使用可选的 cron 后端时，CLI 按注册时的工作目录、运行时、PATH 和输出设置在本地执行脚本，其他环境变量继承自当前 shell，退出码取自脚本。 Cronly 也会将这项环境提示写入标准错误。
-- `logs` 输出完整日志，包含历次运行的标准输出和标准错误。可用 `--tail 20` 仅读取最后 20 行。日志文件尚未创建时，会向标准错误输出提示并返回 0。要确认某次运行已完成，可设置超时并轮询新的时间戳或完成标记。在 `remove` 前可用命令查看日志，删除任务后已有日志文件仍保存在 `add` 显示的路径。
+在注册时的操作系统账户和后端下操作上方的 `weekday-report`。对于 `backup.service` 等已安装的 Linux 服务，请使用[系统服务命令](#system-services)。
+
+```sh
+cronly list --json
+cronly run --name weekday-report --wait --timeout 30
+cronly status --name weekday-report
+cronly logs --name weekday-report --tail 20
+```
+
+`list --json` 以数组形式返回当前后端注册的脚本。选择 `valid` 为 `true` 的条目，将其 `id` 传给 `--id`，或将名称传给 `--name`。无注册项时返回 `[]`。
+
+`run --wait` 和 `status` 各向标准输出写入一个 JSON 对象。`target` 是脚本的注册 ID 或含 `.service` 后缀的完整单元名，`runId` 标识一次执行。`status` 返回调度器记录的最近一次执行，包括定时触发的执行。对于同一目标，只有两个非 `null` 的 `runId` 相同，才能确认是同一次执行。 无法取得的退出码和信号为 `null`。
+
+例如，Linux 脚本以退出码 7 结束时，会得到如下结果。
+
+```json
+{"schemaVersion":1,"backend":"systemd","target":"68b547a7","state":"failed","runId":"407e4a52bb2f4ddb813fcdb2b8944a91","exitCode":7,"signal":null}
+```
+
+| `state` | 含义与下一步 |
+| --- | --- |
+| `requested` | 原生调度器已接受 `run --json`，`runId` 为 `null`。如需确认某一次执行的结果，请在启动时使用 `--wait`。 |
+| `running` | 任务正在运行，稍后可再次查询 `status`。 |
+| `succeeded` | 调度器已确认成功。`run --wait` 的退出码为 0。 |
+| `failed` | 查看进程或任务操作的退出码 `exitCode` 或终止信号编号 `signal`。若退出码在 1 到 255 之间，等待命令返回该值，否则返回 1。 |
+| `timeout` | 等待超时，CLI 返回 124。任务仍可能完成，再次启动前先查询 `status`。 |
+| `unknown` | 调度器未保留结果，或无法确定本次执行。等待命令返回 1。重试前先查看任务日志。 |
+
+`--timeout` 与 `--wait` 一起使用，取 1 到 86400 之间的整数秒，默认为 60 秒。`status` 查询成功时，无论任务状态如何都返回 0。即使 `run --wait` 返回非零值，也应读取标准输出中的执行结果。JSON 模式的命令错误会以 `{"error":{"code":"…","message":"…"}}` 写入标准错误。遇到 `ALREADY_RUNNING` 请查询 `status`，遇到 `NOT_FOUND` 请检查 `list --json` 或 `service list`。
+
+Linux 通过 `busctl` 跟踪启动，并遵循服务配置的成功退出码。
+
+Windows 的 `--wait` 需要在任务计划程序中**启用所有任务历史记录**，未启用时会在启动前返回 `HISTORY_DISABLED`。如果新的运行覆盖了任务的上次结果，先前失败的运行可能会返回 `"exitCode": null`。
+
+可选的 Unix cron 后端手动运行脚本时使用注册时的工作目录、运行时和 PATH，其他环境变量继承自调用方。cron 的 `run --json` 等待脚本结束，`status` 返回 `unknown`。
+
+脚本输出会追加到注册的日志。对于未配置日志的旧版 cron 任务，JSON 模式会丢弃脚本输出。要选择脚本后端，可将 `CRONLY_BACKEND` 设为 `systemd`、`launchd`、`windows` 或 `cron`。
 
 <a id="migration"></a>
 
@@ -133,6 +169,39 @@ Cronly 为每个任务创建 `cronly-<id>.service` 和 `cronly-<id>.timer`。默
 
 `--reboot` 任务在**用户管理器下次启动时**首次运行。如果服务器需要在开机时就执行任务，并在用户退出后继续调度，可为该账户运行 `loginctl enable-linger "$USER"` 以启用 linger。
 
+<a id="system-services"></a>
+
+### Linux · 现有系统服务
+
+`cronly service` 为已安装在 Linux 系统管理器中的服务设置计划。可用 `systemctl --system cat backup.service` 检查示例中的单元。如需调度其他服务，请将 `backup` 替换为本机服务名。运行账户、权限、环境文件和日志沿用该服务的配置。如果已有其他定时器触发该服务，请使用下方的迁移步骤。
+
+```sh
+sudo cronly service add backup --daily 03:00
+cronly service list
+sudo cronly service run backup --wait
+cronly service status backup
+sudo cronly service logs backup --tail 20
+```
+
+`service add`、`service list` 和 `service migrate` 成功时返回 JSON。`service list` 提供每个定时器的下次触发时间，`service status` 提供最近一次执行的结果。`--wait` 适用于 `Type=oneshot` 服务。对于其他服务类型，可用 `sudo cronly service run backup` 请求启动。注册、删除定时器和应用迁移需要 root 权限。启动服务和读取 journal 取决于系统权限。
+
+`--daily` 使用服务器的本地时间。若要指定秒或时区，请使用 systemd 日历表达式。对同一服务再次执行 `add` 会替换整个计划。
+
+```sh
+sudo cronly service add backup --on-calendar '*-*-* 03:00:05 Asia/Seoul'
+```
+
+新定时器的默认设置为 `--accuracy 1s` 和 `--persistent true`，因此 systemd 可在激活定时器时补执行一次错过的计划。如需更改，可在 `service add` 后附加 `--accuracy 10s --persistent false`。更新时会保留省略的设置，已停止的定时器也会保持停止状态。如需只删除计划并保留服务，运行 `sudo cronly service remove backup`。
+
+迁移现有定时器前，可先预览替换清单，再应用迁移。
+
+```sh
+cronly service migrate report.timer archive.timer --dry-run
+sudo cronly service migrate report.timer archive.timer
+```
+
+可迁移的日历定时器须位于 `/etc/systemd/system`，已启用并处于活动状态，没有 drop-in 配置，且没有其他定时器触发同一服务。Cronly 保留日历表达式、时区、精度和补执行设置。应用结果中的 `backup` 字段指向 `/var/lib/cronly` 下存放原始定义的目录。Cronly 先停用旧定时器，再启用新定时器。如果启用失败，会尝试恢复原始定义。正在执行的服务会继续运行。
+
 ### macOS · launchd
 
 每个任务对应一个 `~/Library/LaunchAgents/com.fureweb.cronly.<id>.plist` 文件，在用户的图形登录会话中运行。`--reboot` 任务在注册、重新注册和登录时运行。睡眠期间错过的日历计划可能在唤醒时合并执行一次。日历组合超过 4,096 个，或日期与星期的组合条件无法由 launchd 准确表达（例如 `0 0 */2 * 1`）时，Cronly 会在注册时报错。
@@ -172,7 +241,10 @@ Cronly 会依次处理自己对 crontab 的更改。如果也在用 `crontab -e`
 | 命令 | 作用 |
 | --- | --- |
 | `cronly list` | 列出任务 ID、名称、计划、路径和运行时。 |
+| `cronly list --json` | 以 JSON 查看脚本注册列表。 |
 | `cronly run --name weekday-report` | 执行一次已注册的任务。 |
+| `cronly run --name weekday-report --wait` | 等待本次执行结束，以 JSON 获取结果。 |
+| `cronly status --name weekday-report` | 查询最近一次执行的结果，不会启动任务。 |
 | `cronly logs --name weekday-report --tail 20` | 输出任务日志的最后 20 行。 |
 | `cronly print` | 输出受管理的 systemd 单元、LaunchAgent plist、Windows 任务 XML 或 crontab 任务块的原文。 |
 | `cronly doctor` | 检查调度器状态、脚本和运行时的权限，以及日志路径。检查失败时返回退出码 1。 |
@@ -186,7 +258,7 @@ systemctl --user status cronly-68b547a7.timer
 cronly logs --id 68b547a7 --tail 20
 ```
 
-可用 `cronly --lang zh --help` 查看中文帮助。支持的语言代码为 `en`、`ko`、`ja` 和 `zh`。可通过 `CRONLY_LANG` 设置默认语言。
+用 `cronly --lang zh --help` 查看脚本命令的中文帮助，用 `cronly service --help` 查看 Linux 系统服务命令。支持的语言代码为 `en`、`ko`、`ja` 和 `zh`。可通过 `CRONLY_LANG` 设置默认语言。
 
 ## 开发与测试
 

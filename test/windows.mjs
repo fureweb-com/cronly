@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { homedir, tmpdir } from 'os'
 import { dirname, join } from 'path'
 import { getBackend } from '../lib/backend.mjs'
-import { add, doctor, list, logs, print, remove, run } from '../lib/commands.mjs'
+import { add, doctor, list, logs, print, remove, run, status } from '../lib/commands.mjs'
 import { schedulerLockPath } from '../lib/lock.mjs'
 import { windowsRuntime } from '../lib/windows.mjs'
 import { launcherPath, scriptHostPath, windowsAction, windowsLauncher, windowsRunner, windowsTriggers, windowsTaskXml } from '../lib/windows-task.mjs'
@@ -91,6 +91,16 @@ export async function runWindowsTests({ test, testAsync, captureLogs, withPatche
       assert.equal((await captured(() => run(file, {}))).result, 0)
       assert.deepEqual(readFileSync(state + '.ops', 'utf8').trim().split('\n'), ['list', 'list', 'list', 'run'])
       assert.equal(readFileSync(state + '.last-run', 'utf8'), entry.id)
+      const observed = () => run(file, { wait: true })
+      const history = { state: 'failed', exitCode: 7, runId: '{497BAE4B-9C64-4F38-B875-B4EDFA8953EE}' }
+      writeFileSync(state + '.history', JSON.stringify(history))
+      const waited = await captured(observed)
+      assert.equal(waited.result, 7)
+      assert.deepEqual(JSON.parse(waited.logs[0]), JSON.parse((await captured(() => status(file, {}))).logs[0]))
+      for (const error of ['ALREADY_RUNNING', 'HISTORY_DISABLED']) {
+        writeFileSync(state + '.history', JSON.stringify({ error }))
+        await assert.rejects(observed, { code: error })
+      }
       assert.ok((await captured(list)).logs[0].includes(file))
       assert.match((await captured(print)).logs[0], /&amp;.*&lt;sample&gt;/)
       const runAction = data => {
@@ -110,6 +120,7 @@ export async function runWindowsTests({ test, testAsync, captureLogs, withPatche
         assert.equal(diagnosis.result, false)
         assert.ok(diagnosis.logs.some(line => line.includes(key)))
         await assert.rejects(() => run(file, {}), /Windows Script Host is disabled/)
+        await assert.rejects(observed, /Windows Script Host is disabled/)
         assert.deepEqual(read(), before)
         await logs(file, {}, new PassThrough())
         await captured(() => remove(null, { id: entry.id }))
@@ -122,6 +133,7 @@ export async function runWindowsTests({ test, testAsync, captureLogs, withPatche
       assert.equal((await captured(doctor)).result, false)
       await assert.rejects(register, /changed Windows launcher/)
       await assert.rejects(() => run(file, {}), /changed Windows launcher/)
+      await assert.rejects(observed, /changed Windows launcher/)
       rmSync(launcher)
       assert.equal((await captured(doctor)).result, false)
       await captured(register)
