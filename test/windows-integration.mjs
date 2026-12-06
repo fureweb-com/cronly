@@ -7,8 +7,11 @@ import { fileURLToPath } from 'url'
 import { makeId } from '../lib/entry.mjs'
 import { runScheduler } from '../lib/native-scheduler.mjs'
 import { readEntries } from '../lib/windows.mjs'
+import { testUpdates } from './update.mjs'
 
 if (process.platform !== 'win32') throw new Error('Run this integration test in a Windows login session.')
+const check = (_name, run) => run()
+await testUpdates({ test: check, testAsync: check })
 const dir = mkdtempSync(join(tmpdir(), 'cronly-windows-'))
 const file = join(dir, "한글 & '%TEMP%' report.cjs")
 const id = makeId(file)

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 
-import { createRequire } from 'module'
 import { BOOLEAN_FLAGS, parseArgv } from '../lib/cli.mjs'
 import { normalizeLocale, detectLocale, setLocale, t, getUsage } from '../lib/i18n.mjs'
 import { resolveSchedule } from '../lib/schedule.mjs'
 import { add, list, remove, print, doctor, run, logs, status } from '../lib/commands.mjs'
 import { serviceUsage, systemServiceCommand } from '../lib/system-service.mjs'
+import { currentVersion, dailyUpdate, updateCronly } from '../lib/update.mjs'
 
 const { command, args, flags } = parseArgv(process.argv)
 
@@ -34,9 +34,7 @@ if (flags.lang !== undefined) {
 // ── --version / -v ─────────────────────────────────────────────────────────
 
 if (flags.version) {
-  const require = createRequire(import.meta.url)
-  const { version } = require('../package.json')
-  console.log(version)
+  console.log(currentVersion)
   process.exit(0)
 }
 
@@ -64,6 +62,7 @@ if (!command) {
     process.exit(1)
   }
   console.log(getUsage())
+  await dailyUpdate()
   process.exit(0)
 }
 
@@ -83,9 +82,10 @@ const KNOWN_FLAGS = {
   list: new Set(['lang', 'help', 'version', 'json']),
   print: new Set(['lang', 'help', 'version']),
   doctor: new Set(['lang', 'help', 'version']),
+  update: new Set(['lang', 'help', 'version', 'json']),
 }
 
-const EXPECTED_ARGS = { add: 1, remove: 1, run: 1, status: 1, logs: 1, list: 0, print: 0, doctor: 0 }
+const EXPECTED_ARGS = { add: 1, remove: 1, run: 1, status: 1, logs: 1, list: 0, print: 0, doctor: 0, update: 0 }
 
 function rejectUnknownFlags(cmd, flags) {
   const known = KNOWN_FLAGS[cmd]
@@ -121,6 +121,12 @@ function rejectExtraArgs(cmd, args) {
 
 try {
   switch (command) {
+    case 'update':
+      rejectUnknownFlags(command, flags)
+      rejectBadValues(flags)
+      rejectExtraArgs(command, args)
+      await updateCronly({ json: flags.json })
+      break
     case 'service':
       process.exitCode = (await systemServiceCommand(args, flags)) ?? 0
       break
@@ -172,6 +178,9 @@ try {
       console.error(t('errors.unknown_command', { command }))
       console.log(getUsage())
       process.exit(1)
+  }
+  if (!machineOutput && command !== 'service' && command !== 'update' && !process.exitCode) {
+    await dailyUpdate()
   }
 } catch (err) {
   fail(t('errors.runtime', { message: err.message }), err.code ?? 'COMMAND_FAILED')

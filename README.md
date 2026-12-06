@@ -49,6 +49,14 @@ In the Linux example below, a `state` of `succeeded` and an `exitCode` of `0` co
 
 Read the UTC timestamp printed by the script with `cronly logs --name weekday-report`. After trying the examples below, remove the schedule with `cronly remove --name weekday-report`.
 
+## Update Cronly
+
+The next release adds `cronly update`. To upgrade from 2.1.1 or earlier once it ships, run `npm install --global @fureweb/cronly@latest`.
+
+Run `cronly update` to check npm now. In a terminal, Cronly also checks once per local calendar day when you run `cronly` by itself or after a successful script command. If an update is available, it shows both versions. Type `y` to update the current global npm installation to the version shown, or press Enter to skip it.
+
+For a read-only check, `cronly update --json` returns `currentVersion`, `latestVersion` and `updateAvailable`. Piped commands, CI, service commands, help, version and machine-readable output skip daily checks. Set `CRONLY_NO_UPDATE_CHECK=1` to turn them off in your terminal. For project dependencies, source checkouts and `npx`, use the original installation method to update.
+
 ## Runtime requirements
 
 | Platform | Required system components |
