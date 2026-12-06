@@ -100,7 +100,11 @@ cronly logs --name weekday-report --tail 20
 
 `--timeout` 与 `--wait` 一起使用，取 1 到 86400 之间的整数秒，默认为 60 秒。`status` 查询成功时，无论任务状态如何都返回 0。即使 `run --wait` 返回非零值，也应读取标准输出中的执行结果。JSON 模式的命令错误会以 `{"error":{"code":"…","message":"…"}}` 写入标准错误。遇到 `ALREADY_RUNNING` 请查询 `status`，遇到 `NOT_FOUND` 请检查 `list --json` 或 `service list`。
 
-Linux 通过 `busctl` 跟踪启动，并遵循服务配置的成功退出码。Windows 的 `--wait` 需要在任务计划程序中**启用所有任务历史记录**，未启用时会在启动前返回 `HISTORY_DISABLED`。可选的 Unix cron 后端手动运行脚本时使用注册时的工作目录、运行时和 PATH，其他环境变量继承自调用方。cron 的 `run --json` 等待脚本结束，`status` 返回 `unknown`。
+Linux 通过 `busctl` 跟踪启动，并遵循服务配置的成功退出码。
+
+Windows 的 `--wait` 需要在任务计划程序中**启用所有任务历史记录**，未启用时会在启动前返回 `HISTORY_DISABLED`。如果新的运行覆盖了任务的上次结果，先前失败的运行可能会返回 `"exitCode": null`。
+
+可选的 Unix cron 后端手动运行脚本时使用注册时的工作目录、运行时和 PATH，其他环境变量继承自调用方。cron 的 `run --json` 等待脚本结束，`status` 返回 `unknown`。
 
 脚本输出会追加到注册的日志。对于未配置日志的旧版 cron 任务，JSON 模式会丢弃脚本输出。要选择脚本后端，可将 `CRONLY_BACKEND` 设为 `systemd`、`launchd`、`windows` 或 `cron`。
 

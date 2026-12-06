@@ -100,7 +100,11 @@ cronly logs --name weekday-report --tail 20
 
 `--timeout` は `--wait` と組み合わせ、1～86400 秒の整数で指定します。既定値は 60 秒です。`status` は照会が成功すればどの状態でも 0 で終了します。`run --wait` が 0 以外でも、標準出力に実行結果があるか確認してください。JSON モードのコマンドエラーは標準エラーに `{"error":{"code":"…","message":"…"}}` を出力します。`ALREADY_RUNNING` なら `status`、`NOT_FOUND` なら `list --json` または `service list` を確認します。
 
-Linux は `busctl` で起動を追跡し、サービスに設定された成功終了コードを反映します。Windows の `--wait` にはタスク スケジューラの **すべてのタスク履歴を有効にする** が必要です。無効なら起動前に `HISTORY_DISABLED` を返します。任意の Unix cron バックエンドでは、手動実行に登録時のディレクトリ、ランタイム、PATH と呼び出し元のその他の環境変数を使います。cron の `run --json` はスクリプトの終了を待ち、`status` は `unknown` を返します。
+Linux は `busctl` で起動を追跡し、サービスに設定された成功終了コードを反映します。
+
+Windows の `--wait` にはタスク スケジューラの **すべてのタスク履歴を有効にする** が必要です。無効なら起動前に `HISTORY_DISABLED` を返します。新しい実行がタスクの最終結果を上書きすると、以前に失敗した実行の `exitCode` が `null` になることがあります。
+
+任意の Unix cron バックエンドでは、手動実行に登録時のディレクトリ、ランタイム、PATH と呼び出し元のその他の環境変数を使います。cron の `run --json` はスクリプトの終了を待ち、`status` は `unknown` を返します。
 
 スクリプトの出力は登録したログに追記します。ログが未設定の旧 cron ジョブでは、JSON モード時にスクリプトの出力を破棄します。スクリプトのバックエンドは `CRONLY_BACKEND` に `systemd`、`launchd`、`windows`、`cron` のいずれかを指定します。
 

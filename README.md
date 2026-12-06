@@ -100,7 +100,11 @@ For example, a Linux script that exits with code 7 produces a result like this.
 
 `--timeout` takes a whole number of seconds from 1 to 86400 with `--wait`. The default is 60. A successful `status` query exits with 0 for every state. When `run --wait` exits nonzero, read stdout for an execution result. Command errors in JSON mode go to stderr as `{"error":{"code":"…","message":"…"}}`. For `ALREADY_RUNNING`, check `status`. For `NOT_FOUND`, check `list --json` or `service list`.
 
-Linux uses `busctl` for observed starts and honors the service’s configured success exit codes. Windows requires **All Tasks History** in Task Scheduler for `--wait` and returns `HISTORY_DISABLED` before starting if it is disabled. The optional Unix cron backend runs manual requests in the registered directory with the registered runtime and PATH, inheriting other variables from the calling shell. Its `run --json` waits for the script. Cron `status` returns `unknown`.
+Linux uses `busctl` for observed starts and honors the service’s configured success exit codes.
+
+Windows requires **All Tasks History** in Task Scheduler for `--wait` and returns `HISTORY_DISABLED` before starting if it is disabled. If a newer run replaces the last task result, an earlier failed run can report `"exitCode": null`.
+
+The optional Unix cron backend runs manual requests in the registered directory with the registered runtime and PATH, inheriting other variables from the calling shell. Its `run --json` waits for the script. Cron `status` returns `unknown`.
 
 Script output goes to the registered log. JSON mode suppresses script output for legacy cron entries without a log. Set `CRONLY_BACKEND` to `systemd`, `launchd`, `windows`, or `cron` to select a script scheduler.
 

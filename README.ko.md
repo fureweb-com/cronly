@@ -100,7 +100,11 @@ cronly logs --name weekday-report --tail 20
 
 `--timeout`은 `--wait`와 함께 1–86400초 사이의 정수로 지정하고, 기본값은 60초예요. `status`는 조회에 성공하면 상태에 관계없이 0으로 종료해요. `run --wait`가 0이 아닌 값으로 끝나도 stdout에서 실행 결과를 읽으세요. JSON 모드의 명령 오류는 stderr에 `{"error":{"code":"…","message":"…"}}`로 출력해요. `ALREADY_RUNNING`이면 `status`를, `NOT_FOUND`이면 `list --json` 또는 `service list`를 확인하세요.
 
-Linux는 `busctl`로 실행을 추적하고 서비스에 설정된 성공 종료 코드를 반영해요. Windows에서 `--wait`를 쓰려면 작업 스케줄러의 **모든 작업 기록 사용**을 켜세요. 꺼져 있으면 시작 전에 `HISTORY_DISABLED`를 반환해요. 선택형 Unix cron 백엔드는 수동 실행에 등록된 작업 디렉터리·런타임·PATH를 쓰고 나머지 환경 변수는 호출한 셸에서 상속해요. cron의 `run --json`은 스크립트가 끝날 때까지 기다리고, `status`는 `unknown`을 반환해요.
+Linux는 `busctl`로 실행을 추적하고 서비스에 설정된 성공 종료 코드를 반영해요.
+
+Windows에서 `--wait`를 쓰려면 작업 스케줄러의 **모든 작업 기록 사용**을 켜세요. 꺼져 있으면 시작 전에 `HISTORY_DISABLED`를 반환해요. 새 실행이 마지막 작업 결과를 덮어쓰면 이전에 실패한 실행의 `exitCode`가 `null`일 수 있어요.
+
+선택형 Unix cron 백엔드는 수동 실행에 등록된 작업 디렉터리·런타임·PATH를 쓰고 나머지 환경 변수는 호출한 셸에서 상속해요. cron의 `run --json`은 스크립트가 끝날 때까지 기다리고, `status`는 `unknown`을 반환해요.
 
 스크립트 출력은 등록한 로그에 쌓여요. 로그 경로가 없는 이전 cron 작업은 JSON 모드에서 스크립트 출력을 생략해요. 스크립트 백엔드는 `CRONLY_BACKEND`에 `systemd`, `launchd`, `windows`, `cron` 중 하나를 지정해 선택할 수 있어요.
 
