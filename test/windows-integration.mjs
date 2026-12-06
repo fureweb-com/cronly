@@ -104,7 +104,20 @@ try {
     "(Get-WinEvent -ListLog 'Microsoft-Windows-TaskScheduler/Operational').IsEnabled"], { encoding: 'utf8' }).trim()
   const waited = spawnSync(process.execPath, [cli, 'run', '--id', id, '--wait', '--json'], { env, encoding: 'utf8' })
   if (history === 'True') {
-    assert.equal(waited.status, 7, waited.stderr)
+    if (waited.status !== 7) {
+      const query = [
+        "$name='\\' + $env:CRONLY_TEST_TASK",
+        `$xpath="*[EventData[Data[@Name='TaskName']='$name']]"`,
+        "Get-WinEvent -LogName 'Microsoft-Windows-TaskScheduler/Operational' -FilterXPath $xpath -MaxEvents 12 | ForEach-Object {",
+        '  [string]$_.Id + " " + ([xml]$_.ToXml()).Event.EventData.OuterXml',
+        '}',
+      ].join('\n')
+      const events = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], {
+        env: { ...env, CRONLY_TEST_TASK: nativeName(id) }, encoding: 'utf8',
+      })
+      assert.fail([`Expected exit code 7, received ${waited.status}.`, waited.stdout, waited.stderr,
+        events.stdout, events.stderr].filter(Boolean).join('\n'))
+    }
     const receipt = JSON.parse(waited.stdout)
     assert.ok(receipt.runId)
     assert.deepEqual(JSON.parse(run('status', '--id', id)), receipt)
