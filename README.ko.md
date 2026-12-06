@@ -1,4 +1,4 @@
-# Cronly 2.1.0
+# Cronly 2.1.1
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -7,53 +7,58 @@
 
 [English](./README.md) | **한국어** | [日本語](./README.ja.md) | [中文](./README.zh.md)
 
-Cronly는 **Linux의 systemd 사용자 타이머**, **macOS의 launchd LaunchAgent**, **Windows의 내장 작업 스케줄러**로 스크립트를 예약 실행해요. Linux에서는 systemd 사용자 관리자가 실행 중이면 Cronie나 `crontab`을 설치할 필요가 없어요. 실행에 필요한 외부 npm 패키지도 없어요.
+Cronly는 **Linux의 systemd 사용자 타이머**, **macOS의 launchd LaunchAgent**, **Windows의 내장 작업 스케줄러**로 스크립트를 예약해요. `run --wait`로 등록한 스크립트를 바로 실행하면 실행 상태와 종료 코드를 JSON으로 확인할 수 있어요. 실행에 필요한 외부 npm 패키지도 없어요.
 
 Linux에서 이미 작업을 예약해 두었다면 [1.x cron 작업을 systemd로 옮기는 방법](#migration)을 먼저 확인해 주세요.
 
-## 실행에 필요한 구성 요소
-
-| 플랫폼 | 시스템 요구사항 |
-| --- | --- |
-| Linux | systemd 237 이상 사용자 관리자, `systemctl --user`, `/bin/sh` |
-| macOS | GUI 로그인 세션, `launchctl`, 기존 작업 조회용 기본 `crontab` 명령 |
-| Windows | 로그인한 사용자 세션, 작업 스케줄러 서비스, Windows PowerShell 5.1, Windows Script Host(JScript) |
-| cron 선택 시(Unix) | `crontab`, 실행 중인 cron 스케줄러, `/bin/sh` |
-
 ## 설치하고 첫 작업 등록하기
 
-Node.js 14.8.0 이상이 필요해요. Windows에서는 아래 명령을 명령 프롬프트에서 실행하세요. PowerShell 실행 정책이 npm의 실행 스크립트를 차단하면 `npm.cmd`, `npx.cmd`, `cronly.cmd`를 사용하세요.
-
-JSON 실행 결과와 Linux 시스템 서비스 예약은 Cronly 2.1.0에서 사용할 수 있어요.
+Node.js 14.8.0 이상이 필요해요. Windows에서는 아래 명령을 명령 프롬프트에서 실행하세요. `--wait`를 쓰려면 작업 스케줄러에서 **모든 작업 기록 사용**을 켜세요.
 
 ```bash
-npm install --global @fureweb/cronly@2.1.0
+npm install --global @fureweb/cronly@2.1.1
 cronly --version
 ```
 
-`cronly --version`의 출력은 `2.1.0`이에요. npm 배포 전에도 저장소에서 `npm pack` 후 `npm install --global ./fureweb-cronly-2.1.0.tgz`로 설치할 수 있어요. 배포 후에는 `npx @fureweb/cronly@2.1.0 --help`로 전역 설치 없이 도움말을 볼 수 있어요.
-
-작업 파일을 보관할 빈 디렉터리에 다음 한 줄을 `report.mjs`로 저장하세요.
+`cronly --version`의 출력은 `2.1.1`이에요. 스크립트를 보관할 빈 디렉터리에 다음 한 줄을 `report.mjs`로 저장하세요.
 
 ```js
 console.log(new Date().toISOString())
 ```
 
-같은 디렉터리에서 평일 오전 9시 일정을 등록하고, 지금 한 번 실행해 보세요.
+같은 디렉터리에서 스크립트를 평일 오전 9시(현지 시각)로 예약한 뒤, 지금 한 번 실행해서 결과를 확인하세요.
 
 ```bash
 cronly add ./report.mjs --name weekday-report --weekdays --at 09:00
-cronly list
-cronly run --name weekday-report
+cronly run --name weekday-report --wait
 ```
 
-`cronly logs --name weekday-report`로 출력을 확인하세요. 첫 조회가 비어 있다면 로그 조회만 다시 실행하세요. 새 UTC 시각이 찍히면 스크립트가 실행된 거예요. 아래 예제에서도 `weekday-report`를 사용해요. 예제를 모두 마치면 `cronly remove --name weekday-report`로 일정을 삭제하세요.
+아래는 Linux에서 실행했을 때의 JSON 예시예요. `state`가 `succeeded`이고 `exitCode`가 `0`이면 스크립트가 성공적으로 끝난 거예요. `runId`는 실행할 때마다 달라져요.
 
-스크립트 경로가 `/home/lee/jobs/report.mjs`라면 Linux 목록에는 이렇게 표시돼요.
-
-```text
-  68b547a7  [weekday-report]  0 9 * * 1-5      /home/lee/jobs/report.mjs  (node, systemd)
+```json
+{
+  "schemaVersion": 1,
+  "backend": "systemd",
+  "target": "68b547a7",
+  "state": "succeeded",
+  "runId": "9fc8af9343534c41a7e529ee10ab6cd8",
+  "exitCode": 0,
+  "signal": null
+}
 ```
+
+스크립트가 출력한 UTC 시각은 `cronly logs --name weekday-report`로 확인하세요. 아래 예제를 모두 마치면 `cronly remove --name weekday-report`로 일정을 삭제하세요.
+
+## 실행에 필요한 구성 요소
+
+| 플랫폼 | 시스템 요구사항 |
+| --- | --- |
+| Linux | systemd 237 이상 사용자 관리자, `systemctl --user`, `/bin/sh`, `--wait`에 필요한 `busctl` |
+| macOS | GUI 로그인 세션, `launchctl`, 기존 작업 조회용 기본 `crontab` 명령 |
+| Windows | 로그인한 사용자 세션, 작업 스케줄러 서비스, Windows PowerShell 5.1, Windows Script Host(JScript) |
+| cron 선택 시(Unix) | `crontab`, 실행 중인 cron 스케줄러, `/bin/sh` |
+
+Linux에서는 systemd 사용자 관리자가 실행 중이면 Cronie나 `crontab`을 설치할 필요가 없어요. PowerShell 실행 정책이 npm의 실행 스크립트를 차단하면 `npm.cmd`, `npx.cmd`, `cronly.cmd`를 사용하세요.
 
 ## 이름으로 일정 관리하기
 
@@ -261,6 +266,8 @@ cronly logs --id 68b547a7 --tail 20
 스크립트 명령의 한국어 도움말은 `cronly --lang ko --help`, Linux 시스템 서비스 명령의 도움말은 `cronly service --help`로 확인하세요. 지원하는 언어 코드는 `en`, `ko`, `ja`, `zh`이고, 기본 언어는 `CRONLY_LANG`으로 지정해요.
 
 ## 개발 및 테스트
+
+전역 설치 없이 도움말을 보려면 `npx @fureweb/cronly@2.1.1 --help`를 실행하세요. 저장소에서 직접 설치하려면 `npm pack` 후 `npm install --global ./fureweb-cronly-2.1.1.tgz`를 실행하세요.
 
 Linux, macOS, Windows CI는 `.nvmrc`에 고정한 Node.js LTS 버전을 사용해요. Linux에서는 최소 지원 버전인 14.8.0으로도 실제 systemd 통합 테스트를 실행해요. 로컬 커버리지 검사에는 고정된 LTS 버전을 사용하세요.
 

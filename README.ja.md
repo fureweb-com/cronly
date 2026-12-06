@@ -1,4 +1,4 @@
-# Cronly 2.1.0
+# Cronly 2.1.1
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -7,53 +7,58 @@
 
 [English](./README.md) | [한국어](./README.ko.md) | **日本語** | [中文](./README.zh.md)
 
-Cronly は、**Linux の systemd ユーザータイマー**、**macOS の launchd LaunchAgent**、**Windows 標準のタスク スケジューラ**でスクリプトを定期実行します。Linux では systemd のユーザーマネージャーが動いていれば、Cronie や `crontab` をインストールする必要はありません。実行時に依存する npm パッケージもありません。
+Cronly は、**Linux の systemd ユーザータイマー**、**macOS の launchd LaunchAgent**、**Windows 標準のタスク スケジューラ**でスクリプトを定期実行します。`run --wait` を使うと、登録したスクリプトをすぐに実行し、その状態と終了コードを JSON で確認できます。実行時に依存する npm パッケージもありません。
 
 すでに Linux でジョブを登録している場合は、[1.x の cron ジョブを systemd に移行する手順](#migration)を確認してください。
 
-## 実行環境
-
-| プラットフォーム | 必要なシステム機能 |
-| --- | --- |
-| Linux | systemd 237 以降のユーザーマネージャー、`systemctl --user`、`/bin/sh` |
-| macOS | GUI ログインセッション、`launchctl`、旧ジョブの確認に使う標準の `crontab` |
-| Windows | サインイン中のユーザー、タスク スケジューラ サービス、Windows PowerShell 5.1、Windows Script Host（JScript） |
-| cron を選ぶ場合（Unix） | `crontab`、稼働中の cron スケジューラー、`/bin/sh` |
-
 ## インストールと最初のジョブ
 
-Node.js 14.8.0 以降が必要です。Windows では以下の例をコマンド プロンプトで実行してください。PowerShell の実行ポリシーで npm の起動スクリプトがブロックされる場合は、`npm.cmd`、`npx.cmd`、`cronly.cmd` を使います。
-
-JSON 形式の実行結果と Linux のシステムサービスのスケジュールには Cronly 2.1.0 を使います。
+Node.js 14.8.0 以降が必要です。Windows では以下の例をコマンド プロンプトで実行してください。`--wait` を使うには、タスク スケジューラで **すべてのタスク履歴を有効にする** を選びます。
 
 ```bash
-npm install --global @fureweb/cronly@2.1.0
+npm install --global @fureweb/cronly@2.1.1
 cronly --version
 ```
 
-`cronly --version` は `2.1.0` と表示します。npm 公開前でも、チェックアウトしたディレクトリで `npm pack`、`npm install --global ./fureweb-cronly-2.1.0.tgz` の順に実行すればインストールできます。公開後は `npx @fureweb/cronly@2.1.0 --help` でグローバルにインストールせずにヘルプを表示できます。
-
-ジョブ用の空のディレクトリに、次の1行を `report.mjs` として保存します。
+`cronly --version` で `2.1.1` と表示されます。スクリプトを保管する空のディレクトリに、次の1行を `report.mjs` として保存します。
 
 ```js
 console.log(new Date().toISOString())
 ```
 
-同じディレクトリで平日9時の予定を登録し、その場で1回実行します。
+同じディレクトリで、現地時刻の平日午前9時にスクリプトを実行するよう登録し、その場で一度実行して結果を確認します。
 
 ```bash
 cronly add ./report.mjs --name weekday-report --weekdays --at 09:00
-cronly list
-cronly run --name weekday-report
+cronly run --name weekday-report --wait
 ```
 
-`cronly logs --name weekday-report` で出力を確認します。初回の出力が空なら、ログの確認だけを繰り返してください。新しい UTC 時刻が表示されれば実行できています。続く例でも `weekday-report` を使います。すべての例を終えたら `cronly remove --name weekday-report` で予定を削除します。
+以下は Linux での JSON 出力例です。`state` が `succeeded`、`exitCode` が `0` なら、スクリプトは正常に終了しています。`runId` は実行ごとに変わります。
 
-スクリプトが `/home/lee/jobs/report.mjs` にある場合、Linux では次のように表示されます。
-
-```text
-  68b547a7  [weekday-report]  0 9 * * 1-5      /home/lee/jobs/report.mjs  (node, systemd)
+```json
+{
+  "schemaVersion": 1,
+  "backend": "systemd",
+  "target": "68b547a7",
+  "state": "succeeded",
+  "runId": "9fc8af9343534c41a7e529ee10ab6cd8",
+  "exitCode": 0,
+  "signal": null
+}
 ```
+
+スクリプトが出力した UTC 時刻は `cronly logs --name weekday-report` で確認できます。以下の例をすべて試したら、`cronly remove --name weekday-report` で予定を削除します。
+
+## 実行環境
+
+| プラットフォーム | 必要なシステム機能 |
+| --- | --- |
+| Linux | systemd 237 以降のユーザーマネージャー、`systemctl --user`、`/bin/sh`、`--wait` に必要な `busctl` |
+| macOS | GUI ログインセッション、`launchctl`、旧ジョブの確認に使う標準の `crontab` |
+| Windows | サインイン中のユーザー、タスク スケジューラ サービス、Windows PowerShell 5.1、Windows Script Host（JScript） |
+| cron を選ぶ場合（Unix） | `crontab`、稼働中の cron スケジューラー、`/bin/sh` |
+
+Linux では systemd のユーザーマネージャーが動いていれば、Cronie や `crontab` をインストールする必要はありません。PowerShell の実行ポリシーで npm の起動スクリプトがブロックされる場合は、`npm.cmd`、`npx.cmd`、`cronly.cmd` を使います。
 
 ## 名前付きの予定
 
@@ -261,6 +266,8 @@ cronly logs --id 68b547a7 --tail 20
 スクリプトの日本語ヘルプは `cronly --lang ja --help`、Linux システムサービスのヘルプは `cronly service --help` で表示できます。言語コードは `en`、`ko`、`ja`、`zh` です。既定の言語は `CRONLY_LANG` で指定できます。
 
 ## 開発とテスト
+
+グローバルにインストールせずにヘルプを確認するには、`npx @fureweb/cronly@2.1.1 --help` を実行します。チェックアウトしたディレクトリからインストールするには、`npm pack`、`npm install --global ./fureweb-cronly-2.1.1.tgz` の順に実行します。
 
 Linux、macOS、Windows の CI では `.nvmrc` に固定した Node.js LTS 版を使います。Linux では最低サポート版の 14.8.0 でも実際の systemd 統合テストを実行します。ローカルのカバレッジ検査には固定された LTS 版を使ってください。
 

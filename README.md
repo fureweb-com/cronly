@@ -1,4 +1,4 @@
-# Cronly 2.1.0
+# Cronly 2.1.1
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -7,53 +7,58 @@
 
 **English** | [한국어](./README.ko.md) | [日本語](./README.ja.md) | [中文](./README.zh.md)
 
-Cronly schedules scripts with **systemd user timers on Linux**, **launchd LaunchAgents on macOS**, and the built-in **Task Scheduler on Windows**. On Linux, a running systemd user manager is enough to schedule jobs without Cronie or `crontab`. Cronly has zero npm runtime dependencies.
+Cronly schedules scripts with **systemd user timers on Linux**, **launchd LaunchAgents on macOS**, and the built-in **Task Scheduler on Windows**. Use `run --wait` to start a registered script now and get its state and exit code as JSON. Cronly has zero npm runtime dependencies.
 
 Upgrading a Linux machine with existing jobs? [Move your 1.x cron jobs to systemd](#migration).
 
-## Runtime requirements
-
-| Platform | Required system components |
-| --- | --- |
-| Linux | systemd 237+ user manager, `systemctl --user`, and `/bin/sh` |
-| macOS | GUI login session, `launchctl`, and the system `crontab` utility to check for older jobs |
-| Windows | Signed-in user, Task Scheduler, Windows PowerShell 5.1, and Windows Script Host (JScript) |
-| Optional cron (Unix) | `crontab`, an active cron scheduler, and `/bin/sh` |
-
 ## Install and schedule your first job
 
-Cronly requires Node.js 14.8.0 or later. On Windows, use Command Prompt for these examples. In PowerShell, use `npm.cmd`, `npx.cmd`, and `cronly.cmd` if the execution policy blocks npm's PowerShell launchers.
-
-Install Cronly 2.1.0 to use JSON execution results and Linux system service scheduling.
+Cronly requires Node.js 14.8.0 or later. On Windows, use Command Prompt for these examples and enable **All Tasks History** in Task Scheduler for `--wait`.
 
 ```bash
-npm install --global @fureweb/cronly@2.1.0
+npm install --global @fureweb/cronly@2.1.1
 cronly --version
 ```
 
-`cronly --version` should print `2.1.0`. To install from a checkout, including before npm publication, run `npm pack` followed by `npm install --global ./fureweb-cronly-2.1.0.tgz`. After publication, `npx @fureweb/cronly@2.1.0 --help` shows the release’s help without a global install.
-
-In an empty directory where you intend to keep the job, save this line as `report.mjs`.
+`cronly --version` should print `2.1.1`. In an empty directory where you intend to keep the script, save this line as `report.mjs`.
 
 ```js
 console.log(new Date().toISOString())
 ```
 
-From that directory, register a weekday 09:00 schedule and request one run now.
+From that directory, schedule the script for 09:00 local time every weekday, then run it once now and wait for the result.
 
 ```bash
 cronly add ./report.mjs --name weekday-report --weekdays --at 09:00
-cronly list
-cronly run --name weekday-report
+cronly run --name weekday-report --wait
 ```
 
-Read the output with `cronly logs --name weekday-report`. If the first read is empty, repeat the log command until the new UTC timestamp appears. Keep `weekday-report` for the examples below. When finished, run `cronly remove --name weekday-report`.
+In the Linux example below, a `state` of `succeeded` and an `exitCode` of `0` confirm the script finished successfully. The `runId` changes with each run.
 
-For a script at `/home/lee/jobs/report.mjs`, the Linux listing looks like this.
-
-```text
-  68b547a7  [weekday-report]  0 9 * * 1-5      /home/lee/jobs/report.mjs  (node, systemd)
+```json
+{
+  "schemaVersion": 1,
+  "backend": "systemd",
+  "target": "68b547a7",
+  "state": "succeeded",
+  "runId": "9fc8af9343534c41a7e529ee10ab6cd8",
+  "exitCode": 0,
+  "signal": null
+}
 ```
+
+Read the UTC timestamp printed by the script with `cronly logs --name weekday-report`. After trying the examples below, remove the schedule with `cronly remove --name weekday-report`.
+
+## Runtime requirements
+
+| Platform | Required system components |
+| --- | --- |
+| Linux | systemd 237+ user manager, `systemctl --user`, `/bin/sh`, and `busctl` for `--wait` |
+| macOS | GUI login session, `launchctl`, and the system `crontab` utility to check for older jobs |
+| Windows | Signed-in user, Task Scheduler, Windows PowerShell 5.1, and Windows Script Host (JScript) |
+| Optional cron (Unix) | `crontab`, an active cron scheduler, and `/bin/sh` |
+
+On Linux, a running systemd user manager is enough to schedule jobs without Cronie or `crontab`. In PowerShell, use `npm.cmd`, `npx.cmd`, and `cronly.cmd` if the execution policy blocks npm's PowerShell launchers.
 
 ## Named schedules
 
@@ -261,6 +266,8 @@ cronly logs --id 68b547a7 --tail 20
 Use `cronly --lang en --help` for script commands and `cronly service --help` for Linux system service commands. The supported language codes are `en`, `ko`, `ja` and `zh`. Set `CRONLY_LANG` to keep a language preference.
 
 ## Development
+
+To try the published CLI without a global install, run `npx @fureweb/cronly@2.1.1 --help`. To install from a checkout, run `npm pack` followed by `npm install --global ./fureweb-cronly-2.1.1.tgz`.
 
 CI uses the Node.js LTS release pinned in `.nvmrc` on Linux, macOS and Windows. Linux also runs the real systemd suite on the minimum supported Node.js version, 14.8.0. Use the pinned LTS for coverage.
 
