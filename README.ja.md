@@ -1,4 +1,4 @@
-# Cronly 2.0.0
+# Cronly 2.1.0
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -24,21 +24,14 @@ Cronly は、**Linux の systemd ユーザータイマー**、**macOS の launch
 
 Node.js 14.8.0 以降が必要です。Windows では以下の例をコマンド プロンプトで実行してください。PowerShell の実行ポリシーで npm の起動スクリプトがブロックされる場合は、`npm.cmd`、`npx.cmd`、`cronly.cmd` を使います。
 
-使う機能に合わせて、いずれかの方法でインストールします。npm の公開版でスクリプトを登録し、手動で起動してログを確認できます。
+JSON 形式の実行結果と Linux のシステムサービスのスケジュールには Cronly 2.1.0 を使います。
 
 ```bash
-npm install --global @fureweb/cronly@2.0.0
+npm install --global @fureweb/cronly@2.1.0
 cronly --version
 ```
 
-`list --json`、`run --wait`、`status`、Linux の `service` コマンドも使う場合は、Git が使える環境でこのブランチをインストールします。
-
-```bash
-npm install --global "git+https://github.com/fureweb-com/cronly.git#codex/system-service-scheduling"
-cronly --help
-```
-
-どちらも `--version` は `2.0.0` です。新しい機能を使う前に、`cronly --help` に `status` と `--wait` が表示されることを確認してください。手元のチェックアウトでは `npm pack`、`npm install --global ./fureweb-cronly-2.0.0.tgz` の順でもインストールできます。公開版のヘルプだけを表示するには `npx @fureweb/cronly@2.0.0 --help` を使います。
+`cronly --version` は `2.1.0` と表示します。npm 公開前でも、チェックアウトしたディレクトリで `npm pack`、`npm install --global ./fureweb-cronly-2.1.0.tgz` の順に実行すればインストールできます。公開後は `npx @fureweb/cronly@2.1.0 --help` でグローバルにインストールせずにヘルプを表示できます。
 
 ジョブ用の空のディレクトリに、次の1行を `report.mjs` として保存します。
 
@@ -77,7 +70,7 @@ cronly remove --name weekend-report
 
 ## スクリプトやエージェントから使う
 
-ブランチ版を使い、先ほど登録した `weekday-report` を登録時と同じ OS アカウントとバックエンドで操作します。`backup.service` など既存の Linux サービスには[システムサービス用コマンド](#system-services)を使います。
+先ほど登録した `weekday-report` を登録時と同じ OS アカウントとバックエンドで操作します。`backup.service` など既存の Linux サービスには[システムサービス用コマンド](#system-services)を使います。
 
 ```sh
 cronly list --json

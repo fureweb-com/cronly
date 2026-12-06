@@ -1,4 +1,4 @@
-# Cronly 2.0.0
+# Cronly 2.1.0
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -24,21 +24,14 @@ Linux에서 이미 작업을 예약해 두었다면 [1.x cron 작업을 systemd�
 
 Node.js 14.8.0 이상이 필요해요. Windows에서는 아래 명령을 명령 프롬프트에서 실행하세요. PowerShell 실행 정책이 npm의 실행 스크립트를 차단하면 `npm.cmd`, `npx.cmd`, `cronly.cmd`를 사용하세요.
 
-사용할 기능에 맞춰 한 가지 방법으로 설치하세요. npm 배포판으로 스크립트를 예약하고, 지금 실행하고, 로그를 읽을 수 있어요.
+JSON 실행 결과와 Linux 시스템 서비스 예약은 Cronly 2.1.0에서 사용할 수 있어요.
 
 ```bash
-npm install --global @fureweb/cronly@2.0.0
+npm install --global @fureweb/cronly@2.1.0
 cronly --version
 ```
 
-`list --json`, `run --wait`, `status`, Linux `service` 명령까지 사용하려면 Git이 설치된 환경에서 이 브랜치를 설치하세요.
-
-```bash
-npm install --global "git+https://github.com/fureweb-com/cronly.git#codex/system-service-scheduling"
-cronly --help
-```
-
-두 설치본 모두 `cronly --version`을 실행하면 `2.0.0`이 나와요. 새 기능을 쓰려면 `cronly --help`에 `status`와 `--wait`가 있는지 확인하세요. 이미 이 브랜치를 내려받았다면 저장소에서 `npm pack` 후 `npm install --global ./fureweb-cronly-2.0.0.tgz`로 설치할 수도 있어요. 배포판 도움말만 보려면 `npx @fureweb/cronly@2.0.0 --help`를 실행하세요.
+`cronly --version`의 출력은 `2.1.0`이에요. npm 배포 전에도 저장소에서 `npm pack` 후 `npm install --global ./fureweb-cronly-2.1.0.tgz`로 설치할 수 있어요. 배포 후에는 `npx @fureweb/cronly@2.1.0 --help`로 전역 설치 없이 도움말을 볼 수 있어요.
 
 작업 파일을 보관할 빈 디렉터리에 다음 한 줄을 `report.mjs`로 저장하세요.
 
@@ -77,7 +70,7 @@ cronly remove --name weekend-report
 
 ## 스크립트와 에이전트에서 사용하기
 
-위에서 등록한 `weekday-report`를 브랜치 설치본으로 조회해요. 등록할 때와 같은 OS 계정과 백엔드를 사용하세요. `backup.service`처럼 이미 설치된 Linux 서비스는 [시스템 서비스 명령](#system-services)을 사용하세요.
+위에서 등록한 `weekday-report`를 등록할 때와 같은 OS 계정과 백엔드로 조회하세요. `backup.service`처럼 이미 설치된 Linux 서비스는 [시스템 서비스 명령](#system-services)을 사용하세요.
 
 ```sh
 cronly list --json

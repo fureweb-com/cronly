@@ -1,4 +1,4 @@
-# Cronly 2.0.0
+# Cronly 2.1.0
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -24,21 +24,14 @@ Cronly 使用 **Linux 的 systemd 用户定时器**、**macOS 的 launchd Launch
 
 需要 Node.js 14.8.0 或更高版本。在 Windows 上，可在命令提示符中运行以下示例。如果 PowerShell 的执行策略阻止 npm 的启动脚本，请使用 `npm.cmd`、`npx.cmd` 和 `cronly.cmd`。
 
-根据需要的功能选择一种安装方式。npm 发布版可以注册脚本、手动启动任务和读取日志。
+使用 Cronly 2.1.0 可以获取 JSON 格式的执行结果，并为 Linux 系统服务设置计划。
 
 ```bash
-npm install --global @fureweb/cronly@2.0.0
+npm install --global @fureweb/cronly@2.1.0
 cronly --version
 ```
 
-如需使用 `list --json`、`run --wait`、`status` 和 Linux 的 `service` 命令，请在已安装 Git 的环境中安装本分支。
-
-```bash
-npm install --global "git+https://github.com/fureweb-com/cronly.git#codex/system-service-scheduling"
-cronly --help
-```
-
-两种版本的 `--version` 都显示 `2.0.0`。使用新功能前，请确认 `cronly --help` 中列出了 `status` 和 `--wait`。如果已有本分支的本地检出，可依次运行 `npm pack` 和 `npm install --global ./fureweb-cronly-2.0.0.tgz`。仅查看发布版帮助可运行 `npx @fureweb/cronly@2.0.0 --help`。
+`cronly --version` 应显示 `2.1.0`。在 npm 发布前也可以从本地检出目录依次运行 `npm pack` 和 `npm install --global ./fureweb-cronly-2.1.0.tgz` 进行安装。发布后可通过 `npx @fureweb/cronly@2.1.0 --help` 查看帮助，无需全局安装。
 
 在准备用来存放任务的空目录中，将下面一行保存为 `report.mjs`。
 
@@ -77,7 +70,7 @@ cronly remove --name weekend-report
 
 ## 在脚本和智能体中使用
 
-使用分支安装版本，在注册时的操作系统账户和后端下操作上方的 `weekday-report`。对于 `backup.service` 等已安装的 Linux 服务，请使用[系统服务命令](#system-services)。
+在注册时的操作系统账户和后端下操作上方的 `weekday-report`。对于 `backup.service` 等已安装的 Linux 服务，请使用[系统服务命令](#system-services)。
 
 ```sh
 cronly list --json

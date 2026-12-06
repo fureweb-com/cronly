@@ -1,4 +1,4 @@
-# Cronly 2.0.0
+# Cronly 2.1.0
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -24,21 +24,14 @@ Upgrading a Linux machine with existing jobs? [Move your 1.x cron jobs to system
 
 Cronly requires Node.js 14.8.0 or later. On Windows, use Command Prompt for these examples. In PowerShell, use `npm.cmd`, `npx.cmd`, and `cronly.cmd` if the execution policy blocks npm's PowerShell launchers.
 
-Choose one installation. The published npm release supports scheduling scripts, starting them and reading their logs.
+Install Cronly 2.1.0 to use JSON execution results and Linux system service scheduling.
 
 ```bash
-npm install --global @fureweb/cronly@2.0.0
+npm install --global @fureweb/cronly@2.1.0
 cronly --version
 ```
 
-For `list --json`, `run --wait`, `status` and Linux `service` commands, install this branch with Git available.
-
-```bash
-npm install --global "git+https://github.com/fureweb-com/cronly.git#codex/system-service-scheduling"
-cronly --help
-```
-
-Both builds print `2.0.0`. Check that `cronly --help` lists `status` and `--wait` before using those examples. From a local checkout, you can also run `npm pack` followed by `npm install --global ./fureweb-cronly-2.0.0.tgz`. To view the published help without a global install, run `npx @fureweb/cronly@2.0.0 --help`.
+`cronly --version` should print `2.1.0`. To install from a checkout, including before npm publication, run `npm pack` followed by `npm install --global ./fureweb-cronly-2.1.0.tgz`. After publication, `npx @fureweb/cronly@2.1.0 --help` shows the release’s help without a global install.
 
 In an empty directory where you intend to keep the job, save this line as `report.mjs`.
 
@@ -77,7 +70,7 @@ cronly remove --name weekend-report
 
 ## Using Cronly from scripts and agents
 
-Use the branch build and the `weekday-report` registration above, under the same OS account and backend. For an installed Linux service such as `backup.service`, use [the system service commands](#system-services).
+Use the `weekday-report` registration above, under the same OS account and backend. For an installed Linux service such as `backup.service`, use [the system service commands](#system-services).
 
 ```sh
 cronly list --json
