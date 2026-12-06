@@ -24,12 +24,21 @@ Cronly は、**Linux の systemd ユーザータイマー**、**macOS の launch
 
 Node.js 14.8.0 以降が必要です。Windows では以下の例をコマンド プロンプトで実行してください。PowerShell の実行ポリシーで npm の起動スクリプトがブロックされる場合は、`npm.cmd`、`npx.cmd`、`cronly.cmd` を使います。
 
+使う機能に合わせて、いずれかの方法でインストールします。npm の公開版でスクリプトを登録し、手動で起動してログを確認できます。
+
 ```bash
 npm install --global @fureweb/cronly@2.0.0
 cronly --version
 ```
 
-バージョンが `2.0.0` と表示されることを確認してください。`npx @fureweb/cronly@2.0.0 --help` でヘルプを確認できます。手元にソースがある場合は、プロジェクトディレクトリで `npm pack`、`npm install --global ./fureweb-cronly-2.0.0.tgz` の順に実行してもインストールできます。
+`list --json`、`run --wait`、`status`、Linux の `service` コマンドも使う場合は、Git が使える環境でこのブランチをインストールします。
+
+```bash
+npm install --global "git+https://github.com/fureweb-com/cronly.git#codex/system-service-scheduling"
+cronly --help
+```
+
+どちらも `--version` は `2.0.0` です。新しい機能を使う前に、`cronly --help` に `status` と `--wait` が表示されることを確認してください。手元のチェックアウトでは `npm pack`、`npm install --global ./fureweb-cronly-2.0.0.tgz` の順でもインストールできます。公開版のヘルプだけを表示するには `npx @fureweb/cronly@2.0.0 --help` を使います。
 
 ジョブ用の空のディレクトリに、次の1行を `report.mjs` として保存します。
 
@@ -45,7 +54,7 @@ cronly list
 cronly run --name weekday-report
 ```
 
-`cronly logs --name weekday-report` で出力を確認します。初回の出力が空なら、ログの確認だけを繰り返してください。新しい UTC 時刻が表示されれば実行できています。例の予定を削除するには `cronly remove --name weekday-report` を実行します。
+`cronly logs --name weekday-report` で出力を確認します。初回の出力が空なら、ログの確認だけを繰り返してください。新しい UTC 時刻が表示されれば実行できています。続く例でも `weekday-report` を使います。すべての例を終えたら `cronly remove --name weekday-report` で予定を削除します。
 
 スクリプトが `/home/lee/jobs/report.mjs` にある場合、Linux では次のように表示されます。
 
@@ -57,7 +66,7 @@ cronly run --name weekday-report
 
 同じスクリプトに複数の予定を登録できます。名前は大文字と小文字を区別し、ユーザーが選択したスケジューラー内で一意です。長さは1～64文字で、Unicode の文字または数字で始めます。2文字目以降は `.`、`_`、`-` も使えます。
 
-同じファイルと名前で `add` を再実行すると、その予定が更新されます。同じファイルへのシンボリックリンクも認識されます。名前を省略した登録には独立した予定が作られます。`run`、`logs`、`remove` にはパス、`--name`、`--id` のいずれか一つを指定します。一つのパスに複数の予定がある場合は名前か ID で選択してください。
+同じファイルと名前で `add` を再実行すると、その予定が更新されます。同じファイルへのシンボリックリンクも認識されます。名前を省略した登録には独立した予定が作られます。`run`、`status`、`logs`、`remove` にはパス、`--name`、`--id` のいずれか一つを指定します。一つのパスに複数の予定がある場合は名前か ID で選択してください。
 
 ```sh
 cronly add ./report.mjs --name weekday-report --weekdays --at 10:00
@@ -68,30 +77,39 @@ cronly remove --name weekend-report
 
 ## スクリプトやエージェントから使う
 
-このブランチのチェックアウトまたはそこからインストールした CLI で使えます。登録時と同じ OS アカウントとバックエンドを使ってください。
+ブランチ版を使い、先ほど登録した `weekday-report` を登録時と同じ OS アカウントとバックエンドで操作します。`backup.service` など既存の Linux サービスには[システムサービス用コマンド](#system-services)を使います。
 
 ```sh
 cronly list --json
-cronly run --name weekday-report --wait
+cronly run --name weekday-report --wait --timeout 30
 cronly status --name weekday-report
-
-sudo cronly service run backup --wait
-cronly service status backup
+cronly logs --name weekday-report --tail 20
 ```
 
-`list --json` で登録 ID、名前、パス、予定、ランタイムを取得できます。`run --wait` は標準出力に JSON を 1 件返し、スクリプトの出力は登録済みのログに記録します。ログが未設定の旧 cron ジョブでは、JSON モード時にスクリプトの出力を破棄します。`status` はタイマーによる起動も含め、直近の実行を返します。同じ実行かどうかは `runId` で確認できます。照会に成功した場合、ジョブが失敗していても `status` の終了コードは 0 です。
+`list --json` は選択したバックエンドのスクリプト登録を配列で返します。`valid` が `true` の項目の `id` を `--id` に、または名前を `--name` に渡します。登録がない場合は `[]` です。
+
+`run --wait` と `status` はそれぞれ標準出力に JSON オブジェクトを 1 件出力します。`target` はスクリプトの登録 ID または `.service` を含むユニット名、`runId` は個別の実行の ID です。`status` はタイマー起動を含む直近の実行を返します。同じ対象で `null` でない `runId` が一致すると、同じ実行だと確認できます。 取得できない終了コードとシグナルは `null` です。
+
+たとえば Linux のスクリプトが終了コード 7 を返したときの結果です。
 
 ```json
-{"schemaVersion":1,"backend":"systemd-system","target":"backup.service","state":"failed","runId":"407e4a52bb2f4ddb813fcdb2b8944a91","exitCode":7,"signal":null}
+{"schemaVersion":1,"backend":"systemd","target":"68b547a7","state":"failed","runId":"407e4a52bb2f4ddb813fcdb2b8944a91","exitCode":7,"signal":null}
 ```
 
-ネイティブの `run --json` は要求を受理すると `requested` を返します。`--wait` で完了を確認した結果は `succeeded` または `failed` です。`exitCode` はメインプロセスまたはアクションの終了コード、`signal` は終了シグナル番号です。不明な値は `null` です。待機の成功は 0、失敗はプロセスの終了コードが 1～255 の場合はその値、それ以外は 1 です。サービス側の成功コード設定を反映します。
+| `state` | 意味と次の操作 |
+| --- | --- |
+| `requested` | ネイティブスケジューラーが `run --json` を受理し、`runId` は `null` です。個別の実行の結果が必要な場合は、起動時に `--wait` を使います。 |
+| `running` | 実行中です。しばらくしてから `status` を確認します。 |
+| `succeeded` | スケジューラーが成功を確認しました。`run --wait` は 0 で終了します。 |
+| `failed` | プロセスまたはアクションの終了コード `exitCode`、または終了シグナル番号 `signal` を確認します。待機は終了コードが 1～255 ならその値、それ以外は 1 を返します。 |
+| `timeout` | 待機時間を超え、CLI は 124 で終了します。ジョブは後で完了することがあります。再実行の前に `status` を確認します。 |
+| `unknown` | 結果が保持されていないか、今回の実行を特定できません。待機は 1 で終了します。再試行の前にログを確認します。 |
 
-既定の待機時間は 60 秒です。`--timeout` は 1～86400 秒です。`timeout` は 124 で終了し、ジョブは後で完了することがあります。`unknown` は結果が保持されていない場合や要求との対応を確認できない場合の値で、待機時は 1 で終了します。副作用のある処理は再実行の前に `status` を確認してください。JSON モードのコマンドエラーは標準エラーに `{"error":{"code":"…","message":"…"}}` を返します。
+`--timeout` は `--wait` と組み合わせ、1～86400 秒の整数で指定します。既定値は 60 秒です。`status` は照会が成功すればどの状態でも 0 で終了します。`run --wait` が 0 以外でも、標準出力に実行結果があるか確認してください。JSON モードのコマンドエラーは標準エラーに `{"error":{"code":"…","message":"…"}}` を出力します。`ALREADY_RUNNING` なら `status`、`NOT_FOUND` なら `list --json` または `service list` を確認します。
 
-Linux の待機には `busctl` と `Type=oneshot` が必要です。Windows ではタスク スケジューラの **すべてのタスク履歴を有効にする** を選んでください。無効なら `--wait` は開始前に `HISTORY_DISABLED` を返します。任意の Unix cron バックエンドでは、手動実行に登録時のディレクトリ、ランタイム、PATH と呼び出し元の他の環境変数を使い、スクリプトの終了結果を返します。cron の `status` は履歴を取得できず `unknown` を返します。
+Linux は `busctl` で起動を追跡し、サービスに設定された成功終了コードを反映します。Windows の `--wait` にはタスク スケジューラの **すべてのタスク履歴を有効にする** が必要です。無効なら起動前に `HISTORY_DISABLED` を返します。任意の Unix cron バックエンドでは、手動実行に登録時のディレクトリ、ランタイム、PATH と呼び出し元のその他の環境変数を使います。cron の `run --json` はスクリプトの終了を待ち、`status` は `unknown` を返します。
 
-最近の出力は `logs --tail 20` で確認できます。バックエンドは `CRONLY_BACKEND` で指定します。`cronly --lang en doctor` で英語の診断を表示できます。
+スクリプトの出力は登録したログに追記します。ログが未設定の旧 cron ジョブでは、JSON モード時にスクリプトの出力を破棄します。スクリプトのバックエンドは `CRONLY_BACKEND` に `systemd`、`launchd`、`windows`、`cron` のいずれかを指定します。
 
 <a id="migration"></a>
 
@@ -154,6 +172,39 @@ CLI をアップグレードしても、登録済みのジョブはユーザー�
 
 `--reboot` ジョブの初回実行は **次にユーザーマネージャーが起動したとき** です。サーバーの起動時からログアウト後もジョブを動かすには、対象のアカウントで `loginctl enable-linger "$USER"` を実行して linger を有効にします。
 
+<a id="system-services"></a>
+
+### Linux · 既存のシステムサービス
+
+`cronly service` は Linux のシステムマネージャーにインストール済みのサービスに予定を追加します。例のユニットは `systemctl --system cat backup.service` で確認できます。別のサービスを使う場合は `backup` をその名前に置き換えてください。実行ユーザー、権限、環境ファイル、ジャーナルは既存のサービス設定を引き継ぎます。すでに別のタイマーで起動している場合は、下記の移行手順を使います。
+
+```sh
+sudo cronly service add backup --daily 03:00
+cronly service list
+sudo cronly service run backup --wait
+cronly service status backup
+sudo cronly service logs backup --tail 20
+```
+
+`service add`、`service list`、`service migrate` は成功時に JSON を返します。`service list` でタイマー別の次回予定、`service status` で直近の実行結果を確認できます。`--wait` は `Type=oneshot` のサービスで使えます。他の型のサービスは `sudo cronly service run backup` で起動を要求できます。タイマーの登録・削除と移行の適用には root 権限が必要です。サービスの起動とジャーナルの閲覧にはシステムの権限設定が適用されます。
+
+`--daily` はサーバーの現地時刻を使います。秒やタイムゾーンを指定するには systemd のカレンダー式を使います。同じサービスにもう一度 `add` すると、予定全体を置き換えます。
+
+```sh
+sudo cronly service add backup --on-calendar '*-*-* 03:00:05 Asia/Seoul'
+```
+
+新規タイマーの既定値は `--accuracy 1s` と `--persistent true` です。有効化時に systemd が逃した予定を 1 回実行できます。変更する場合は `service add` に `--accuracy 10s --persistent false` のように指定します。更新時に省略した設定と、停止中のタイマーの状態は維持されます。予定だけを削除しサービスを残すには `sudo cronly service remove backup` を使います。
+
+既存のタイマーを移行する場合は、置き換え対象を確認してから適用します。
+
+```sh
+cronly service migrate report.timer archive.timer --dry-run
+sudo cronly service migrate report.timer archive.timer
+```
+
+移行の対象は `/etc/systemd/system` にあり、有効かつ稼働中で、ドロップインがなく、同じサービスを起動する他のタイマーがないカレンダータイマーです。カレンダー式、タイムゾーン、精度、未実行分の扱いを保持します。適用結果の `backup` が `/var/lib/cronly` 以下のバックアップ先を示します。旧タイマーを停止してから後継タイマーを有効にし、有効化に失敗した場合は元の定義の復元を試みます。実行中のサービスはそのまま動作します。
+
 ### macOS · launchd
 
 ジョブごとに `~/Library/LaunchAgents/com.fureweb.cronly.<id>.plist` を作成し、ユーザーの GUI ログインセッションで実行します。`--reboot` は登録時、再登録時、ログイン時に実行されます。スリープ中に逃したカレンダーの予定は、復帰時の1回にまとめられる場合があります。カレンダーの組み合わせが4,096個を超える場合や、`0 0 */2 * 1` のように日付と曜日の条件を launchd で正確に表せない場合は、登録時にエラーになります。
@@ -193,7 +244,10 @@ Cronly による crontab の変更は順番に処理されます。`crontab -e` 
 | コマンド | 動作 |
 | --- | --- |
 | `cronly list` | ジョブの ID、名前、スケジュール、パス、ランタイムを表示します。 |
+| `cronly list --json` | スクリプトの登録一覧を JSON で取得します。 |
 | `cronly run --name weekday-report` | 登録済みジョブを一度実行します。 |
+| `cronly run --name weekday-report --wait` | 今回の実行の完了を待ち、結果を JSON で取得します。 |
+| `cronly status --name weekday-report` | ジョブを起動せず、直近の実行結果を取得します。 |
 | `cronly logs --name weekday-report --tail 20` | ジョブログの末尾 20 行を表示します。 |
 | `cronly print` | 管理中の systemd ユニット、LaunchAgent の plist、Windows タスクの XML、または crontab ブロックの内容を表示します。 |
 | `cronly doctor` | スケジューラーの状態、スクリプトとランタイムの権限、ログのパスを確認します。問題があれば終了コード 1 を返します。 |
@@ -207,7 +261,7 @@ systemctl --user status cronly-68b547a7.timer
 cronly logs --id 68b547a7 --tail 20
 ```
 
-日本語のヘルプは `cronly --lang ja --help` で確認できます。言語コードは `en`、`ko`、`ja`、`zh` です。既定の言語は `CRONLY_LANG` で指定できます。
+スクリプトの日本語ヘルプは `cronly --lang ja --help`、Linux システムサービスのヘルプは `cronly service --help` で表示できます。言語コードは `en`、`ko`、`ja`、`zh` です。既定の言語は `CRONLY_LANG` で指定できます。
 
 ## 開発とテスト
 
