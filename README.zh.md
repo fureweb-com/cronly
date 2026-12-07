@@ -1,4 +1,4 @@
-# Cronly 2.1.1
+# Cronly 2.2.0
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -16,11 +16,11 @@ Cronly 使用 **Linux 的 systemd 用户定时器**、**macOS 的 launchd Launch
 需要 Node.js 14.8.0 或更高版本。在 Windows 上，请在命令提示符中运行以下示例。使用 `--wait` 前，请在任务计划程序中**启用所有任务历史记录**。
 
 ```bash
-npm install --global @fureweb/cronly@2.1.1
+npm install --global @fureweb/cronly@2.2.0
 cronly --version
 ```
 
-`cronly --version` 应显示 `2.1.1`。在准备用来存放脚本的空目录中，将下面一行保存为 `report.mjs`。
+`cronly --version` 应显示 `2.2.0`。在准备用来存放脚本的空目录中，将下面一行保存为 `report.mjs`。
 
 ```js
 console.log(new Date().toISOString())
@@ -51,7 +51,7 @@ cronly run --name weekday-report --wait
 
 ## 更新 Cronly
 
-从下一个版本开始，可以使用 `cronly update`。如果当前版本为 2.1.1 或更早，请在新版本发布后先运行 `npm install --global @fureweb/cronly@latest` 升级。
+Cronly 2.2.0 新增了 `cronly update`。如果当前版本为 2.1.1 或更早，请先运行一次 `npm install --global @fureweb/cronly@latest` 完成升级。
 
 运行 `cronly update` 可立即检查 npm 上的最新版本。在交互式终端中，单独运行 `cronly` 或成功执行脚本管理命令后，也会按本地日期每天自动检查一次。如果有新版本，Cronly 会显示当前版本和新版本。输入 `y` 会将当前使用的 npm 全局安装更新到显示的版本，按 Enter 即可跳过。
 
@@ -275,7 +275,7 @@ cronly logs --id 68b547a7 --tail 20
 
 ## 开发与测试
 
-无需全局安装即可用 `npx @fureweb/cronly@2.1.1 --help` 查看帮助。要从本地检出的代码安装，请依次运行 `npm pack` 和 `npm install --global ./fureweb-cronly-2.1.1.tgz`。
+无需全局安装即可用 `npx @fureweb/cronly@2.2.0 --help` 查看帮助。要从本地检出的代码安装，请依次运行 `npm pack` 和 `npm install --global ./fureweb-cronly-2.2.0.tgz`。
 
 Linux、macOS 和 Windows CI 使用 `.nvmrc` 固定的 Node.js LTS 版本。Linux 还会使用最低支持版本 14.8.0 运行真实的 systemd 集成测试。本地检查覆盖率时请使用固定的 LTS 版本。
 
