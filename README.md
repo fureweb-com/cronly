@@ -1,11 +1,11 @@
-# Cronly 2.2.0
+# Cronly 2.2.1
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
 [![tests](https://github.com/fureweb-com/cronly/actions/workflows/ci.yml/badge.svg)](https://github.com/fureweb-com/cronly/actions/workflows/ci.yml)
 [![coverage](https://codecov.io/github/fureweb-com/cronly/graph/badge.svg?branch=main)](https://app.codecov.io/github/fureweb-com/cronly)
 
-**English** | [한국어](./README.ko.md) | [日本語](./README.ja.md) | [中文](./README.zh.md)
+**English** | [한국어](https://github.com/fureweb-com/cronly/blob/main/docs/README.ko.md) | [日本語](https://github.com/fureweb-com/cronly/blob/main/docs/README.ja.md) | [中文](https://github.com/fureweb-com/cronly/blob/main/docs/README.zh.md)
 
 Cronly schedules scripts with **systemd user timers on Linux**, **launchd LaunchAgents on macOS**, and the built-in **Task Scheduler on Windows**. Use `run --wait` to start a registered script now and get its state and exit code as JSON. Cronly has zero npm runtime dependencies.
 
@@ -16,11 +16,11 @@ Upgrading a Linux machine with existing jobs? [Move your 1.x cron jobs to system
 Cronly requires Node.js 14.8.0 or later. On Windows, use Command Prompt for these examples and enable **All Tasks History** in Task Scheduler for `--wait`.
 
 ```bash
-npm install --global @fureweb/cronly@2.2.0
+npm install --global @fureweb/cronly@2.2.1
 cronly --version
 ```
 
-`cronly --version` should print `2.2.0`. In an empty directory where you intend to keep the script, save this line as `report.mjs`.
+`cronly --version` should print `2.2.1`. In an empty directory where you intend to keep the script, save this line as `report.mjs`.
 
 ```js
 console.log(new Date().toISOString())
@@ -275,7 +275,7 @@ Use `cronly --lang en --help` for script commands and `cronly service --help` fo
 
 ## Development
 
-To try the published CLI without a global install, run `npx @fureweb/cronly@2.2.0 --help`. To install from a checkout, run `npm pack` followed by `npm install --global ./fureweb-cronly-2.2.0.tgz`.
+To try the published CLI without a global install, run `npx @fureweb/cronly@2.2.1 --help`. To install from a checkout, run `npm pack` followed by `npm install --global ./fureweb-cronly-2.2.1.tgz`.
 
 CI uses the Node.js LTS release pinned in `.nvmrc` on Linux, macOS and Windows. Linux also runs the real systemd suite on the minimum supported Node.js version, 14.8.0. Use the pinned LTS for coverage.
 

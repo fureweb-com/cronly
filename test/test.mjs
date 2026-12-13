@@ -320,6 +320,11 @@ exit 1
 
 console.log('단위 테스트\n')
 
+test('npm 배포 시 루트의 README.md만 기본 문서 후보가 된다', () => {
+  const files = readdirSync(new URL('../', import.meta.url))
+  assert.deepEqual(files.filter(name => /^readme(?:\.|$)/i.test(name)), ['README.md'])
+})
+
 // ── makeId ──────────────────────────────────────────────────────────────────
 
 test('makeId: 같은 경로는 같은 id를 반환', () => {

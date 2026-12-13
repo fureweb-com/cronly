@@ -1,11 +1,11 @@
-# Cronly 2.2.0
+# Cronly 2.2.1
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
 [![tests](https://github.com/fureweb-com/cronly/actions/workflows/ci.yml/badge.svg)](https://github.com/fureweb-com/cronly/actions/workflows/ci.yml)
 [![coverage](https://codecov.io/github/fureweb-com/cronly/graph/badge.svg?branch=main)](https://app.codecov.io/github/fureweb-com/cronly)
 
-[English](./README.md) | [한국어](./README.ko.md) | **日本語** | [中文](./README.zh.md)
+[English](../README.md) | [한국어](./README.ko.md) | **日本語** | [中文](./README.zh.md)
 
 Cronly は、**Linux の systemd ユーザータイマー**、**macOS の launchd LaunchAgent**、**Windows 標準のタスク スケジューラ**でスクリプトを定期実行します。`run --wait` を使うと、登録したスクリプトをすぐに実行し、その状態と終了コードを JSON で確認できます。実行時に依存する npm パッケージもありません。
 
@@ -16,11 +16,11 @@ Cronly は、**Linux の systemd ユーザータイマー**、**macOS の launch
 Node.js 14.8.0 以降が必要です。Windows では以下の例をコマンド プロンプトで実行してください。`--wait` を使うには、タスク スケジューラで **すべてのタスク履歴を有効にする** を選びます。
 
 ```bash
-npm install --global @fureweb/cronly@2.2.0
+npm install --global @fureweb/cronly@2.2.1
 cronly --version
 ```
 
-`cronly --version` で `2.2.0` と表示されます。スクリプトを保管する空のディレクトリに、次の1行を `report.mjs` として保存します。
+`cronly --version` で `2.2.1` と表示されます。スクリプトを保管する空のディレクトリに、次の1行を `report.mjs` として保存します。
 
 ```js
 console.log(new Date().toISOString())
@@ -275,7 +275,7 @@ cronly logs --id 68b547a7 --tail 20
 
 ## 開発とテスト
 
-グローバルにインストールせずにヘルプを確認するには、`npx @fureweb/cronly@2.2.0 --help` を実行します。チェックアウトしたディレクトリからインストールするには、`npm pack`、`npm install --global ./fureweb-cronly-2.2.0.tgz` の順に実行します。
+グローバルにインストールせずにヘルプを確認するには、`npx @fureweb/cronly@2.2.1 --help` を実行します。チェックアウトしたディレクトリからインストールするには、`npm pack`、`npm install --global ./fureweb-cronly-2.2.1.tgz` の順に実行します。
 
 Linux、macOS、Windows の CI では `.nvmrc` に固定した Node.js LTS 版を使います。Linux では最低サポート版の 14.8.0 でも実際の systemd 統合テストを実行します。ローカルのカバレッジ検査には固定された LTS 版を使ってください。
 
@@ -291,4 +291,4 @@ Windows のログインセッションでは、`npm.cmd test` と `npm.cmd run t
 
 ## ライセンス
 
-[MIT](./LICENSE)
+[MIT](../LICENSE)
