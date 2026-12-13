@@ -5,7 +5,7 @@
 [![tests](https://github.com/fureweb-com/cronly/actions/workflows/ci.yml/badge.svg)](https://github.com/fureweb-com/cronly/actions/workflows/ci.yml)
 [![coverage](https://codecov.io/github/fureweb-com/cronly/graph/badge.svg?branch=main)](https://app.codecov.io/github/fureweb-com/cronly)
 
-[English](./README.md) | [한국어](./README.ko.md) | **日本語** | [中文](./README.zh.md)
+[English](../README.md) | [한국어](./README.ko.md) | **日本語** | [中文](./README.zh.md)
 
 Cronly は、**Linux の systemd ユーザータイマー**、**macOS の launchd LaunchAgent**、**Windows 標準のタスク スケジューラ**でスクリプトを定期実行します。`run --wait` を使うと、登録したスクリプトをすぐに実行し、その状態と終了コードを JSON で確認できます。実行時に依存する npm パッケージもありません。
 
@@ -291,4 +291,4 @@ Windows のログインセッションでは、`npm.cmd test` と `npm.cmd run t
 
 ## ライセンス
 
-[MIT](./LICENSE)
+[MIT](../LICENSE)

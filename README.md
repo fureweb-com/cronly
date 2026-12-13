@@ -5,7 +5,7 @@
 [![tests](https://github.com/fureweb-com/cronly/actions/workflows/ci.yml/badge.svg)](https://github.com/fureweb-com/cronly/actions/workflows/ci.yml)
 [![coverage](https://codecov.io/github/fureweb-com/cronly/graph/badge.svg?branch=main)](https://app.codecov.io/github/fureweb-com/cronly)
 
-**English** | [한국어](./README.ko.md) | [日本語](./README.ja.md) | [中文](./README.zh.md)
+**English** | [한국어](https://github.com/fureweb-com/cronly/blob/main/docs/README.ko.md) | [日本語](https://github.com/fureweb-com/cronly/blob/main/docs/README.ja.md) | [中文](https://github.com/fureweb-com/cronly/blob/main/docs/README.zh.md)
 
 Cronly schedules scripts with **systemd user timers on Linux**, **launchd LaunchAgents on macOS**, and the built-in **Task Scheduler on Windows**. Use `run --wait` to start a registered script now and get its state and exit code as JSON. Cronly has zero npm runtime dependencies.
 

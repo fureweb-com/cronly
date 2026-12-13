@@ -5,7 +5,7 @@
 [![tests](https://github.com/fureweb-com/cronly/actions/workflows/ci.yml/badge.svg)](https://github.com/fureweb-com/cronly/actions/workflows/ci.yml)
 [![coverage](https://codecov.io/github/fureweb-com/cronly/graph/badge.svg?branch=main)](https://app.codecov.io/github/fureweb-com/cronly)
 
-[English](./README.md) | **한국어** | [日本語](./README.ja.md) | [中文](./README.zh.md)
+[English](../README.md) | **한국어** | [日本語](./README.ja.md) | [中文](./README.zh.md)
 
 Cronly는 **Linux의 systemd 사용자 타이머**, **macOS의 launchd LaunchAgent**, **Windows의 내장 작업 스케줄러**로 스크립트를 예약해요. `run --wait`로 등록한 스크립트를 바로 실행하면 실행 상태와 종료 코드를 JSON으로 확인할 수 있어요. 실행에 필요한 외부 npm 패키지도 없어요.
 
@@ -291,4 +291,4 @@ Windows 로그인 세션에서는 `npm.cmd test`와 `npm.cmd run test:windows`�
 
 ## 라이선스
 
-[MIT](./LICENSE)
+[MIT](../LICENSE)
