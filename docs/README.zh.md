@@ -5,7 +5,7 @@
 [![tests](https://github.com/fureweb-com/cronly/actions/workflows/ci.yml/badge.svg)](https://github.com/fureweb-com/cronly/actions/workflows/ci.yml)
 [![coverage](https://codecov.io/github/fureweb-com/cronly/graph/badge.svg?branch=main)](https://app.codecov.io/github/fureweb-com/cronly)
 
-[English](./README.md) | [한국어](./README.ko.md) | [日本語](./README.ja.md) | **中文**
+[English](../README.md) | [한국어](./README.ko.md) | [日本語](./README.ja.md) | **中文**
 
 Cronly 使用 **Linux 的 systemd 用户定时器**、**macOS 的 launchd LaunchAgent** 和 **Windows 内置的任务计划程序**定时执行脚本。使用 `run --wait` 可以立即运行一次已注册的脚本，并以 JSON 格式获取执行状态和退出码。Cronly 没有 npm 运行时依赖。
 
@@ -291,4 +291,4 @@ npm run test:coverage
 
 ## 许可证
 
-[MIT](./LICENSE)
+[MIT](../LICENSE)
