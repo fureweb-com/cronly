@@ -1,4 +1,4 @@
-# Cronly 2.2.0
+# Cronly 2.2.1
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -16,11 +16,11 @@ Linux에서 이미 작업을 예약해 두었다면 [1.x cron 작업을 systemd�
 Node.js 14.8.0 이상이 필요해요. Windows에서는 아래 명령을 명령 프롬프트에서 실행하세요. `--wait`를 쓰려면 작업 스케줄러에서 **모든 작업 기록 사용**을 켜세요.
 
 ```bash
-npm install --global @fureweb/cronly@2.2.0
+npm install --global @fureweb/cronly@2.2.1
 cronly --version
 ```
 
-`cronly --version`의 출력은 `2.2.0`이에요. 스크립트를 보관할 빈 디렉터리에 다음 한 줄을 `report.mjs`로 저장하세요.
+`cronly --version`의 출력은 `2.2.1`이에요. 스크립트를 보관할 빈 디렉터리에 다음 한 줄을 `report.mjs`로 저장하세요.
 
 ```js
 console.log(new Date().toISOString())
@@ -275,7 +275,7 @@ cronly logs --id 68b547a7 --tail 20
 
 ## 개발 및 테스트
 
-전역 설치 없이 도움말을 보려면 `npx @fureweb/cronly@2.2.0 --help`를 실행하세요. 저장소에서 직접 설치하려면 `npm pack` 후 `npm install --global ./fureweb-cronly-2.2.0.tgz`를 실행하세요.
+전역 설치 없이 도움말을 보려면 `npx @fureweb/cronly@2.2.1 --help`를 실행하세요. 저장소에서 직접 설치하려면 `npm pack` 후 `npm install --global ./fureweb-cronly-2.2.1.tgz`를 실행하세요.
 
 Linux, macOS, Windows CI는 `.nvmrc`에 고정한 Node.js LTS 버전을 사용해요. Linux에서는 최소 지원 버전인 14.8.0으로도 실제 systemd 통합 테스트를 실행해요. 로컬 커버리지 검사에는 고정된 LTS 버전을 사용하세요.
 

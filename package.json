@@ -1,6 +1,6 @@
 {
   "name": "@fureweb/cronly",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Schedule scripts with systemd, launchd, or Windows Task Scheduler. Use cronly run --wait to get the execution state and exit code as JSON.",
   "type": "module",
   "files": [
@@ -8,7 +8,7 @@
     "lib/"
   ],
   "bin": {
-    "cronly": "./bin/cronly.mjs"
+    "cronly": "bin/cronly.mjs"
   },
   "publishConfig": {
     "access": "public"

@@ -1,4 +1,4 @@
-# Cronly 2.2.0
+# Cronly 2.2.1
 
 [![npm version](https://img.shields.io/npm/v/%40fureweb%2Fcronly?logo=npm)](https://www.npmjs.com/package/@fureweb/cronly)
 [![license](https://img.shields.io/github/license/fureweb-com/cronly)](https://github.com/fureweb-com/cronly/blob/main/LICENSE)
@@ -16,11 +16,11 @@ Cronly 使用 **Linux 的 systemd 用户定时器**、**macOS 的 launchd Launch
 需要 Node.js 14.8.0 或更高版本。在 Windows 上，请在命令提示符中运行以下示例。使用 `--wait` 前，请在任务计划程序中**启用所有任务历史记录**。
 
 ```bash
-npm install --global @fureweb/cronly@2.2.0
+npm install --global @fureweb/cronly@2.2.1
 cronly --version
 ```
 
-`cronly --version` 应显示 `2.2.0`。在准备用来存放脚本的空目录中，将下面一行保存为 `report.mjs`。
+`cronly --version` 应显示 `2.2.1`。在准备用来存放脚本的空目录中，将下面一行保存为 `report.mjs`。
 
 ```js
 console.log(new Date().toISOString())
@@ -275,7 +275,7 @@ cronly logs --id 68b547a7 --tail 20
 
 ## 开发与测试
 
-无需全局安装即可用 `npx @fureweb/cronly@2.2.0 --help` 查看帮助。要从本地检出的代码安装，请依次运行 `npm pack` 和 `npm install --global ./fureweb-cronly-2.2.0.tgz`。
+无需全局安装即可用 `npx @fureweb/cronly@2.2.1 --help` 查看帮助。要从本地检出的代码安装，请依次运行 `npm pack` 和 `npm install --global ./fureweb-cronly-2.2.1.tgz`。
 
 Linux、macOS 和 Windows CI 使用 `.nvmrc` 固定的 Node.js LTS 版本。Linux 还会使用最低支持版本 14.8.0 运行真实的 systemd 集成测试。本地检查覆盖率时请使用固定的 LTS 版本。
 
